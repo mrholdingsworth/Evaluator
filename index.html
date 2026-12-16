@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Valuation calculator</title>
-<meta name="claude:search" content="A single-page owner-earnings valuation calculator: enter a company's six-year history, balance sheet, debt, growth, inflation and discount-rate assumptions, and it works out fair value per share, buy-below price, cost of a dollar, implied growth, a sensitivity grid and liquidation value. Valuations are saved as a record in this browser only, with copy-and-paste backups. Dark, spreadsheet-like input panels beside a results rail, like a discounted cash flow model or DCF worksheet.">
+<meta name="claude:search" content="A single-page intrinsic value calculator built on Buffett's owner earnings: enter net income, depreciation, maintenance capex, growth, the 30-year Treasury yield and a margin of safety, and it shows cost of a dollar, a business bond yield against Treasuries, intrinsic value, buy-below price, implied growth and a sensitivity grid. Valuations are saved as a record in this browser only. Clean input panels beside a results rail, like a discounted owner earnings or DCF worksheet.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -102,7 +102,7 @@ dl.mini dt{color:var(--mute)}dl.mini dd{margin:0;text-align:right;font-family:va
 .axis{display:flex;justify-content:space-between;font-size:12px;color:var(--mute)}
 .two{display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
 @media(min-width:760px){.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
-table.sens td{text-align:center;font-family:var(--mono)}
+table.sens td{text-align:center;font-family:var(--mono);padding:7px 6px}
 table.sens td.c{font-weight:700;outline:2px solid var(--blue);outline-offset:-2px}
 table.sens td.buy{background:color-mix(in srgb,var(--green) 22%,transparent)}
 table.sens td.ok{background:color-mix(in srgb,var(--amber) 16%,transparent)}
@@ -124,6 +124,11 @@ footer{color:var(--mute);font-size:13px;margin-top:24px}
 @media(prefers-reduced-motion:reduce){#toast{transition:none}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<style>
+.eq{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 14px;margin-top:4px;padding:12px 14px;border-radius:10px;background:var(--field);border:1px solid var(--line)}
+.eq b{font:600 20px/1.2 var(--mono)}
+.eq span{color:var(--mute);font-size:13px}
+</style>
 </head>
 <body>
 <div id="banner" role="alert"></div>
@@ -131,7 +136,7 @@ footer{color:var(--mute);font-size:13px;margin-top:24px}
 <header class="top">
   <div>
     <h1>Valuation <em>calculator</em></h1>
-    <p class="sub">Owner-earnings valuation, the Lead Sheet template without the sheet. Saved only in this browser.</p>
+    <p class="sub">Buffett's owner earnings, discounted at the 30-year Treasury rate. Saved only in this browser.</p>
   </div>
   <div class="bar">
     <button class="btn pri" id="save">Save to record</button>
@@ -142,48 +147,32 @@ footer{color:var(--mute);font-size:13px;margin-top:24px}
 
 <div class="grid">
 <div class="inputs">
-  <p class="sample" id="sampleNote" hidden>Sample inputs: Microsoft, FY2021–FY2026 10-Ks and the September 2026 10-Q. Press New valuation to start your own.</p>
+  <p class="sample" id="sampleNote" hidden>Sample inputs: Microsoft, twelve months to September 2026 from its 10-K and 10-Q. Press New valuation to start your own.</p>
 
   <section class="card">
     <h2>Company</h2>
     <div class="fields" id="fCompany"></div>
-  </section>
-
-  <section class="card">
-    <h2>Financial history <small class="tag">statement currency, millions</small></h2>
-    <div class="scroll"><table class="hist" id="hist"></table></div>
-    <div class="tools">
-      <button class="btn sm" id="roll">Roll forward a year</button>
-      <button class="btn sm" id="clearHist">Clear history</button>
-    </div>
-    <p class="hint">Oldest year on the left. Operating expenses include D&amp;A and stock pay; capex is positive; unusual items count charges as positive and gains as negative. Leave a cell empty when the figure is unknown: empty and zero are treated differently. You can paste a block straight from a spreadsheet into any cell.</p>
-  </section>
-
-  <section class="card">
-    <h2>Assumptions</h2>
-    <div class="fields" id="fDiscount"></div>
-    <h3>Overrides <span class="tag">leave empty to use the history; the grey figure is what the history gives</span></h3>
-    <div class="fields" id="fOverrides"></div>
-    <details style="margin-top:16px">
-      <summary class="tag" style="cursor:pointer">Model settings: fade years, horizon and growth cap (5, 50, 20% unless changed)</summary>
-      <div class="fields" id="fGrowth" style="margin-top:12px"></div>
+    <details style="margin-top:4px">
+      <summary class="tag" style="cursor:pointer">Foreign listing or ADR</summary>
+      <div class="fields" id="fForeign" style="margin-top:12px"></div>
     </details>
-    <div class="tools">
-      <button class="btn sm" id="setDefaults">Make these my defaults</button>
-      <button class="btn sm" id="useDefaults">Reset to my defaults</button>
-    </div>
   </section>
 
   <section class="card">
-    <h2>Debt and balance sheet <small class="tag">statement currency, millions</small></h2>
-    <h3>Debt</h3>
-    <div class="fields" id="fDebt"></div>
-    <h3>Latest balance sheet</h3>
+    <h2>Owner earnings <small class="tag">a normal year, statement currency, millions</small></h2>
+    <div class="fields" id="fOe"></div>
+    <div class="eq" id="oeSum"></div>
+    <p class="hint">Buffett, 1986: reported earnings, plus depreciation, amortization and other non-cash charges, less the capital spending the business needs just to keep its position and volume, less any extra working capital it needs.</p>
+  </section>
+
+  <section class="card">
+    <h2>Growth, rate and safety</h2>
+    <div class="fields" id="fGrowth"></div>
+  </section>
+
+  <section class="card">
+    <h2>Balance sheet <small class="tag">statement currency, millions</small></h2>
     <div class="fields" id="fBs"></div>
-    <details style="margin-top:16px">
-      <summary class="tag" style="cursor:pointer">Liquidation recovery rates</summary>
-      <div class="fields" id="fRecovery" style="margin-top:12px"></div>
-    </details>
   </section>
 
   <section class="card">
@@ -199,14 +188,9 @@ footer{color:var(--mute);font-size:13px;margin-top:24px}
 
 <div class="two">
   <section class="card"><h2>How the value builds <small class="tag">per share, USD</small></h2><div id="bridge"></div></section>
-  <section class="card"><h2>Sensitivity <small class="tag">fair value per share</small></h2><div id="sens"></div></section>
+  <section class="card"><h2>Sensitivity <small class="tag">intrinsic value per share</small></h2><div id="sens"></div></section>
 </div>
-<div class="two">
-  <section class="card"><h2>Rates the model uses</h2><div id="rates"></div></section>
-  <section class="card"><h2>Leverage and cycle checks</h2><div id="checks"></div></section>
-</div>
-<details class="card"><summary>Liquidation value</summary><div id="liq"></div></details>
-<details class="card"><summary>Fifty-year projection <small>statement currency, millions</small></summary><div class="scroll" id="proj"></div></details>
+<details class="card"><summary><span>Year-by-year owner earnings <small>statement currency, millions</small></span></summary><div class="scroll" id="proj"></div></details>
 
 <section class="card" id="records">
   <h2>Saved valuations</h2>
@@ -223,7 +207,7 @@ footer{color:var(--mute);font-size:13px;margin-top:24px}
     <label class="btn sm" style="display:inline-flex;align-items:center">Load .json file<input type="file" id="file" accept=".json,application/json" hidden></label>
     <button class="btn sm warn" id="wipe">Clear all saved</button>
   </div>
-  <div class="in" style="margin-top:12px"><textarea id="box" spellcheck="false" style="font-family:var(--mono);font-size:13px;min-height:160px" placeholder="Backup JSON appears here. To import, paste a backup, a saved valuation, or an Evaluator company file, then press Import from box."></textarea></div>
+  <div class="in" style="margin-top:12px"><textarea id="box" spellcheck="false" style="font-family:var(--mono);font-size:13px;min-height:160px" placeholder="Backup JSON appears here. To import, paste a backup or a saved valuation, then press Import from box."></textarea></div>
 </details>
 
 <footer id="foot"></footer>
@@ -234,412 +218,21 @@ footer{color:var(--mute);font-size:13px;margin-top:24px}
 
 <script>
 {
-// Valuation engine: a line-by-line port of the "Valuation Template" tab of the
-// Long-Term Investing Lead Sheet. Cell references in comments (B31, C52 ...) point
-// at the template so the two can be compared. Blank inputs follow Google Sheets
-// rules: SUM and COUNT skip them, N() turns them into 0, and a formula that
-// returned "" in the sheet returns null here.
-//
-// Runs unchanged in the browser and in Node (ES module, no dependencies).
-
-const HISTORY_FIELDS = [
-  'revenue', 'opex', 'da', 'capex', 'interest', 'pretax', 'tax', 'unusual',
-];
-
-const isNum = (x) => typeof x === 'number' && Number.isFinite(x);
-const N = (x) => (isNum(x) ? x : 0);
-const blank = (x) => x === null || x === undefined || x === '';
-const nums = (arr) => arr.filter(isNum);
-const sum = (arr) => nums(arr).reduce((a, b) => a + b, 0);
-const count = (arr) => nums(arr).length;
-const avg = (arr) => { const n = nums(arr); return n.length ? sum(n) / n.length : null; };
-const median = (arr) => {
-  const s = [...arr].sort((a, b) => a - b);
-  const m = Math.floor(s.length / 2);
-  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
-};
-
-// ---------- Settings ----------
-
-function resolveSettings(settings) {
-  const s = settings;
-  const yield30 = isNum(s.discount.yieldOverride) ? s.discount.yieldOverride : s.discount.treasury30y;
-  const baseRate = yield30 + N(s.discount.generalPremium); // Settings!B8
-  const inflation = isNum(s.growth.inflationOverride)
-    ? s.growth.inflationOverride
-    : isNum(s.growth.inflationMarket) ? s.growth.inflationMarket : 0.025; // Settings!B11
-  return {
-    baseRate,
-    inflation,
-    fadeYears: s.growth.fadeYears,
-    scenarioSpread: N(s.growth.scenarioSpread),
-    growthCap: s.growth.growthCap,
-    marginOfSafety: s.growth.marginOfSafety,
-    smoothedWeight: s.growth.smoothedWeight,
-    tiers: s.tiers,
-    recovery: s.liquidation.recovery,
-    windDown: s.liquidation.windDown,
-  };
-}
-
-function tierRow(rs, tier) {
-  const key = blank(tier) ? 'Unrated' : tier;
-  return rs.tiers[key] || rs.tiers.Unrated;
-}
-
-// FX!C lookup: USD per unit of currency
-function fxToUsd(fx, currency) {
-  if (blank(currency) || currency === 'USD') return 1;
-  const row = fx.rates[currency];
-  return row && isNum(row.usdPerUnit) ? row.usdPerUnit : null;
-}
-
-// ---------- History-derived rates (rows 19-35) ----------
-
-// Annual history is always six slots (columns B..G, oldest first), padded on the
-// left with blanks when fewer years are entered; TTM is column H.
-function historyColumns(company) {
-  const annual = company.history?.annual || [];
-  if (annual.length > 6) throw new Error(`${company.symbol}: at most 6 annual periods`);
-  const cols = [...Array(6 - annual.length).fill(null), ...annual];
-  cols.push(company.history?.ttm || null);
-  const row = (f) => cols.map((c) => (c && !blank(c[f]) ? c[f] : null));
-  const r = {};
-  for (const f of HISTORY_FIELDS) r[f] = row(f);
-  r.period = cols.map((c) => (c ? c.period ?? null : null));
-  return r;
-}
-
-function deriveRates(company, rs) {
-  const h = historyColumns(company);
-  const rev = h.revenue;      // row 19, index 0..5 = B..G, 6 = H (TTM)
-  const BG = (arr) => arr.slice(0, 6);
-
-  // row 27: cash operating costs
-  const cash = h.opex.map((o, i) => (blank(o) ? null : o - N(h.da[i]) - N(h.unusual[i])));
-  // I19, I27: projection start
-  const I19 = N(rev[6]) !== 0 ? rev[6] : (blank(rev[5]) ? null : rev[5]);
-  const I27 = N(rev[6]) !== 0 ? cash[6] : (blank(cash[5]) ? null : cash[5]);
-
-  const revBG = BG(rev);
-  const full6 = count(revBG) === 6;
-
-  // E31 smoothed growth
-  let E31 = null;
-  if (full6) {
-    const a = avg(revBG.slice(0, 3)), b = avg(revBG.slice(3, 6));
-    if (a > 0 && b > 0) E31 = Math.pow(b / a, 1 / 3) - 1;
-  }
-  // F31 time-weighted growth
-  let F31 = null;
-  if (full6 && Math.min(...revBG) > 0) {
-    let s = 0;
-    for (let k = 1; k <= 5; k++) s += k * Math.log(revBG[k] / revBG[k - 1]);
-    F31 = Math.exp(s / 15) - 1;
-  }
-  // B31
-  let B31 = null;
-  if (E31 !== null || F31 !== null) {
-    if (F31 === null) B31 = E31;
-    else if (E31 === null) B31 = F31;
-    else B31 = rs.smoothedWeight * E31 + (1 - rs.smoothedWeight) * F31;
-  }
-  const ov = company.overrides || {};
-  // D31
-  const D31 = !blank(ov.revenueGrowth) ? ov.revenueGrowth
-    : B31 === null ? null : Math.max(-rs.growthCap, Math.min(rs.growthCap, B31));
-
-  const sumRev = sum(revBG);
-  // B32 6-year cash cost ratio
-  const B32 = sumRev === 0 ? null : sum(BG(cash)) / sumRev;
-  // E32 today's ratio
-  const E32 = N(I19) === 0 ? null : (isNum(I27) ? I27 / I19 : null);
-  // F32 structural / cyclical
-  let F32 = null;
-  if (full6) {
-    const cashBG = BG(cash);
-    if (cashBG.every(isNum) && revBG.every((x) => x !== 0)) {
-      let down = 0, up = 0;
-      for (let k = 1; k < 6; k++) {
-        const now = cashBG[k] / revBG[k], before = cashBG[k - 1] / revBG[k - 1];
-        if (now < before) down++;
-        if (now > before) up++;
-      }
-      F32 = Math.max(down, up) >= 4 ? 'Structural' : 'Cyclical';
-    }
-  }
-  const D32 = !blank(ov.cashCostRatio) ? ov.cashCostRatio : (F32 === 'Structural' ? E32 : B32);
-
-  // Capex
-  const B33 = sumRev === 0 ? null : sum(BG(h.capex)) / sumRev;
-  const E33 = sumRev === 0 ? null : sum(BG(h.da)) / sumRev;
-  const D33 = !blank(ov.upkeepCapex) ? ov.upkeepCapex
-    : (B33 === null || E33 === null) ? B33 : Math.min(B33, E33);
-  const L = company.liquidation || {};
-  const deposits = N(company.deposits);
-  const isBank = deposits > 0;
-  let F33;
-  if (isBank) {
-    F33 = N(I19) === 0 ? 0
-      : (sum([L.cash, L.receivables, L.inventory, L.ppe, L.otherTangible, L.intangibles])
-        - N(L.liabilities) - N(L.preferredMinority)) / I19;
-  } else {
-    F33 = (sum(BG(h.capex)) === 0 || N(I19) === 0) ? 0 : N(L.ppe) / I19;
-  }
-
-  // Unusual items
-  const B34 = sumRev === 0 ? null : sum(BG(h.unusual)) / sumRev;
-  const D34 = !blank(ov.unusual) ? ov.unusual : B34;
-
-  // B35 tax rate: average of yearly rates, loss years excluded
-  let B35 = null;
-  {
-    const pt = BG(h.pretax).map(N), tx = BG(h.tax).map(N);
-    let s = 0, c = 0;
-    for (let i = 0; i < 6; i++) if (pt[i] > 0) { s += tx[i] / pt[i]; c++; }
-    if (c > 0) B35 = Math.max(0, s / c);
-  }
-  const D35 = !blank(ov.taxRate) ? ov.taxRate : B35;
-
-  return {
-    history: h, cashCosts: cash, I19, I27,
-    revenueGrowth: { historical: B31, override: ov.revenueGrowth ?? null, used: D31, smoothed: E31, timeWeighted: F31 },
-    cashCostRatio: { historical: B32, override: ov.cashCostRatio ?? null, used: D32, today: E32, pattern: F32 },
-    capex: { historical: B33, override: ov.upkeepCapex ?? null, used: D33, da: E33, growthIntensity: F33 },
-    unusual: { historical: B34, override: ov.unusual ?? null, used: D34 },
-    taxRate: { historical: B35, override: ov.taxRate ?? null, used: D35 },
-    isBank, deposits,
-  };
-}
-
-// ---------- Projection core ----------
-
-// Present value per ADR of owner earnings for a given starting growth rate,
-// discount rate and inflation (the LET formula behind the sensitivity grid and
-// the implied-growth check; the baseline table gives the same result).
-// Returns { perAdr, pvTotal, rows } or null when inputs are incomplete.
-function project(p, { rate, infl, growR, withRows = false, spread = 0 }) {
-  const { I19, I27, D32, D33, D34, D35, F33, B40, B41, fade, hor, isBank, shares, conv } = p;
-  if (!isNum(I19) || !isNum(I27) || !isNum(growR) || !isNum(D32) || !isNum(rate) || !isNum(infl)) return null;
-  if (N(I19) === 0) return null;
-  const start = I27 / I19;
-  let prev = I19;
-  let pv = 0;
-  const rows = withRows ? [] : null;
-  for (let t = 1; t <= 50; t++) {
-    const g = t > fade ? infl : growR + (infl - growR) * (t - 1) / fade;      // C85
-    const gUsed = g + (t <= fade ? spread : 0);
-    const costRatio = start + (D32 - start) * Math.min(t, fade) / fade;     // D85
-    const interest = N(B40) * Math.pow(1 + infl, t - 1);                    // E85
-    const df = 1 / Math.pow(1 + rate, t);                                   // F85
-    const revenue = prev * (1 + gUsed);                                     // K85
-    const costs = revenue * costRatio;                                      // L85
-    const gc = Math.max(0, revenue - prev) * N(F33);
-    const pretax = revenue - costs - revenue * (N(D33) + N(D34)) - (isBank ? 0 : gc) - interest;
-    const owner = (pretax > 0 ? pretax * (1 - N(D35)) : pretax) - (isBank ? gc : 0); // M85
-    const inHorizon = t <= hor ? 1 : 0;
-    const pvT = owner * df * inHorizon;                                     // N85
-    pv += pvT;
-    if (rows) rows.push({ year: t, inHorizon: !!inHorizon, growth: gUsed, costRatio, interest, discountFactor: df, revenue, cashCosts: costs, growthCapex: gc, ownerEarnings: owner, presentValue: pvT });
-    prev = revenue;
-  }
-  const equity = pv + N(B41);
-  const perAdr = (N(shares) === 0 || !isNum(conv)) ? null : equity / shares * conv;
-  return { pvTotal: pv, equity, perAdr, rows };
-}
-
-// ---------- Full valuation ----------
-
-/**
- * @param company  data/companies/<SYMBOL>.json
- * @param listing  the company's row in data/universe.json ({ tier, ... })
- * @param price    current price per ADR in USD (number or null)
- * @param settings data/settings.json
- * @param fx       data/fx.json
- * @param opts     { today: 'YYYY-MM-DD', fxRate: number (force B13) }
- */
-function valueCompany(company, listing, price, settings, fx, opts = {}) {
-  const rs = resolveSettings(settings);
-  const tier = listing?.tier ?? null;
-  const tr = tierRow(rs, tier);
-
-  // Rows 5-14
-  const shares = company.sharesMm;                                   // B9
-  const adr = company.adrRatio;                                      // B10
-  const B13 = isNum(opts.fxRate) ? opts.fxRate : fxToUsd(fx, company.statementCurrency);
-  const B14 = isNum(B13) ? (N(adr) === 0 ? 1 : adr) * B13 : null;
-
-  const r = deriveRates(company, rs);
-
-  // Rows 38-47
-  const debt = company.debt;
-  const leases = company.operatingLeases;
-  const B40 = blank(debt) ? null : (N(debt) - N(leases)) * N(company.borrowingRate);
-  const L = company.liquidation || {};
-  const B41 = r.isBank ? -N(L.preferredMinority) : N(L.cash) - N(L.preferredMinority);
-  const B42 = isNum(opts.discountRate) ? opts.discountRate : rs.baseRate + tr.addon;
-  const B43 = rs.inflation;
-  const B44 = rs.fadeYears;
-  const B46 = tr.horizon;
-
-  const p = {
-    I19: r.I19, I27: r.I27, D32: r.cashCostRatio.used, D33: r.capex.used, D34: r.unusual.used,
-    D35: r.taxRate.used, F33: r.capex.growthIntensity, B40, B41, fade: B44, hor: B46,
-    isBank: r.isBank, shares, conv: B14,
-  };
-
-  // Baseline (rows 49-56)
-  const base = isNum(r.revenueGrowth.used)
-    ? project(p, { rate: B42, infl: B43, growR: r.revenueGrowth.used, withRows: true })
-    : null;
-  const C49 = base ? base.pvTotal : null;
-  const C50 = N(B41);
-  const C51 = C49 === null ? null : C49 + C50;
-  const C52 = (C51 === null || N(shares) === 0 || !isNum(B14)) ? null : C51 / shares * B14;
-  const C53 = (C52 === null || N(price) === 0) ? null : C52 / price - 1;
-  const C54 = (C51 === null || N(shares) === 0 || !isNum(B14)) ? null : (C51 - N(debt)) / shares * B14;
-  const C55 = (C54 === null || N(price) === 0) ? null : C54 / price - 1;
-  const C56 = C52 === null ? null : C52 * (1 - rs.marginOfSafety);
-
-  // C57 implied growth (T85:U125)
-  const implied = [];
-  for (let i = 0; i <= 40; i++) {
-    const g = -0.1 + 0.01 * i;
-    const res = project(p, { rate: B42, infl: B43, growR: g });
-    implied.push({ growth: g, perAdr: res ? res.perAdr : null });
-  }
-  let C57 = null;
-  const uVals = implied.map((x) => x.perAdr).filter(isNum);
-  if (N(price) !== 0 && uVals.length) {
-    if (Math.max(...uVals) < price) C57 = 'Above 30%';
-    else if (Math.min(...uVals) > price) C57 = 'Below -10%';
-    else C57 = implied.find((x) => isNum(x.perAdr) && x.perAdr >= price).growth;
-  }
-
-  // Sensitivity grid (rows 74-80)
-  const sens = { rates: [-0.01, -0.005, 0, 0.005, 0.01].map((d) => B42 + d), inflations: [-0.01, -0.005, 0, 0.005, 0.01].map((d) => B43 + d) };
-  sens.values = sens.rates.map((rate) => sens.inflations.map((infl) => {
-    if (!isNum(r.revenueGrowth.used) || N(shares) === 0 || !isNum(B14)) return null;
-    const res = project(p, { rate, infl, growR: r.revenueGrowth.used });
-    return res ? res.perAdr : null;
-  }));
-
-  // Leverage check (F48:G53)
-  const h = r.history;
-  const G49 = N(h.revenue[6]) !== 0
-    ? N(h.pretax[6]) + N(h.interest[6]) + N(h.unusual[6])
-    : N(h.pretax[5]) + N(h.interest[5]) + N(h.unusual[5]);
-  const G50 = N(B40);
-  const G51 = r.isBank ? 'n/a (bank)' : (G50 <= 0 ? 'no debt cost' : G49 / G50);
-  const G52 = r.isBank ? 'n/a (bank)' : (N(debt) <= 0 ? 0 : (G49 <= 0 ? 'never' : debt / G49));
-  let G53;
-  if (r.isBank) G53 = 'Bank: n/a';
-  else if ((isNum(G51) && G51 < 1.5) || G52 === 'never' || (isNum(G52) && G52 > 8)) G53 = 'Red';
-  else if ((isNum(G51) && G51 < 3) || (isNum(G52) && G52 > 5)) G53 = 'Amber';
-  else G53 = 'Green';
-
-  // Cycle check (I48:J52)
-  const J49 = (r.cashCostRatio.today === null || r.cashCostRatio.used === null) ? null : r.cashCostRatio.used - r.cashCostRatio.today;
-  let typicalGrowth = null; // MEDIAN(C19:G19/B19:F19), errors when any divisor is blank or 0
-  {
-    const rv = h.revenue;
-    let ok = true; const q = [];
-    for (let i = 1; i <= 5; i++) {
-      if (!isNum(rv[i - 1]) || rv[i - 1] === 0) { ok = false; break; }
-      q.push(N(rv[i]) / rv[i - 1]);
-    }
-    if (ok) typicalGrowth = median(q);
-  }
-  let J50 = null;
-  if (N(h.revenue[6]) !== 0 && typicalGrowth !== null && isNum(h.revenue[5]) && h.revenue[5] !== 0) {
-    J50 = h.revenue[6] / h.revenue[5] - typicalGrowth;
-  }
-  const J51 = (r.revenueGrowth.used === null || typicalGrowth === null) ? null : r.revenueGrowth.used - (typicalGrowth - 1);
-  let J52;
-  if ((isNum(J49) && J49 > 0.03) || (isNum(J50) && J50 > 0.05) || (isNum(J51) && J51 > 0.03)) J52 = 'Above normal';
-  else if (isNum(J49) && J49 < -0.03) J52 = 'Below normal';
-  else J52 = 'Normal';
-
-  // Liquidation (rows 59-72)
-  const rec = rs.recovery;
-  const liqRows = [
-    ['cash', 'Cash and short-term investments'], ['receivables', 'Receivables'], ['inventory', 'Inventory'],
-    ['ppe', 'Property, plant and equipment'], ['otherTangible', 'Other tangible assets'], ['intangibles', 'Goodwill and intangible assets'],
-  ].map(([k, label]) => ({ key: k, label, book: L[k] ?? null, rate: rec[k], recovered: N(L[k]) * rec[k] }));
-  const D66 = liqRows.reduce((a, x) => a + x.recovered, 0);
-  const D67 = D66 * rs.windDown;
-  const D70 = count(liqRows.map((x) => x.book)) === 0 ? null : D66 - D67 - N(L.liabilities) - N(L.preferredMinority);
-  const D71 = (D70 === null || N(shares) === 0 || !isNum(B14)) ? null : D70 / shares * B14;
-  const D72 = (D71 === null || N(price) === 0) ? null : D71 / price;
-
-  // Lead Sheet columns
-  const costOfDollar = (N(C52) <= 0 || N(price) === 0) ? null : price / C52;
-  let dataAgeMonths = null;
-  if (company.dataAsOf) {
-    const today = opts.today ? new Date(opts.today + 'T00:00:00Z') : new Date();
-    const asOf = new Date(company.dataAsOf + 'T00:00:00Z');
-    const days = Math.floor((today - asOf) / 86400000);
-    dataAgeMonths = Math.round((days / 30.44) * 10) / 10;
-  }
-  const flags = [];
-  if (C52 !== null) {
-    if (G53 === 'Red') flags.push('Leverage red'); else if (G53 === 'Amber') flags.push('Leverage amber');
-    if (J52 === 'Above normal' || J52 === 'Below normal') flags.push('Cycle ' + J52.toLowerCase());
-    if (N(dataAgeMonths) > 12) flags.push('Data over 12 months old'); else if (N(dataAgeMonths) > 6) flags.push('Data over 6 months old');
-    if (C52 < 0) flags.push('Negative value');
-  }
-
-  return {
-    symbol: company.symbol,
-    inputs: { price, shares, adrRatio: adr, tier, statementCurrency: company.statementCurrency || 'USD', fxRate: B13, conversion: B14 },
-    rates: r,
-    discounting: { annualInterest: B40, netFastAssets: B41, discountRate: B42, inflation: B43, fadeYears: B44, scenarioSpread: rs.scenarioSpread, horizon: B46 },
-    fairValue: {
-      pvOwnerEarnings: C49, netFastAssets: C50, equityValue: C51, perAdr: C52, upside: C53,
-      debtStressPerAdr: C54, debtStressUpside: C55, buyBelow: C56, impliedGrowth: C57,
-    },
-    leverage: { profitBeforeInterest: G49, interestAtCurrentRate: G50, interestCoverage: G51, yearsToRepay: G52, flag: G53 },
-    cycle: { marginAboveTarget: J49, ttmJump: J50, growthAboveTypical: J51, flag: J52 },
-    liquidation: { rows: liqRows, totalRecovered: D66, windDown: D67, liabilities: N(L.liabilities), preferredMinority: N(L.preferredMinority), value: D70, perAdr: D71, assetCoverage: D72 },
-    sensitivity: sens,
-    impliedGrowthCurve: implied,
-    projection: base ? base.rows : [],
-    lead: { costOfDollar, upside: (N(C52) === 0 || N(price) === 0) ? null : C52 / price - 1, dataAgeMonths, flags: C52 === null ? [] : (flags.length ? flags : ['None']) },
-  };
-}
-
-// Market cap in USD millions (Lead Sheet O:Q)
-function marketCapUsd(price, sharesMm, adrRatio, priceCurrency, fx) {
-  if (!isNum(price) || blank(sharesMm)) return null;
-  const local = price * sharesMm / (N(adrRatio) === 0 ? 1 : adrRatio);
-  const rate = fxToUsd(fx, priceCurrency || 'USD');
-  return isNum(rate) ? local * rate : null;
-}
-
-// Price per ADR: override wins, then the refreshed market price
-function currentPrice(listing, prices) {
-  if (listing && isNum(listing.priceOverride)) return listing.priceOverride;
-  const p = prices?.prices?.[listing?.symbol];
-  return p && isNum(p.price) ? p.price : null;
-}
-
-
-const KEY = 'evalcalc.v1', SCHEMA = 1, VERSION = '1.2';
-const TIERS = ['S', 'A', 'B', 'C', 'Unrated'];
-const HL = { revenue: 'Revenue', opex: 'Operating expenses', da: 'Depreciation & amortization', capex: 'Capital expenditures', interest: 'Interest expense', pretax: 'Pre-tax income', tax: 'Income tax', unusual: 'Unusual items' };
-const DEFAULT_A = { yield30: 0.05243, rateOverride: null, inflation: 0.0209, fade: 5, horizon: 50, growthCap: 0.2, mos: 0.3, recovery: { cash: 1, receivables: 0.8, inventory: 0.5, ppe: 0.35, otherTangible: 0.25, intangibles: 0 }, windDown: 0.1 };
-const SAMPLE = {"name":"Microsoft","symbol":"MSFT","price":422.28,"sharesMm":7426.19,"adrRatio":null,"statementCurrency":"USD","valuationDate":"2026-12-10","dataAsOf":"2026-09-30","history":{"annual":[{"period":"FY2021","revenue":168088,"opex":94640,"da":11686,"capex":20622,"interest":2346,"pretax":71102,"tax":9831,"unusual":-1401},{"period":"FY2022","revenue":198270,"opex":112491,"da":14460,"capex":23886,"interest":2063,"pretax":83716,"tax":10978,"unusual":-302},{"period":"FY2023","revenue":211915,"opex":120636,"da":13861,"capex":28107,"interest":1968,"pretax":89311,"tax":16950,"unusual":1438},{"period":"FY2024","revenue":245122,"opex":134400,"da":20958,"capex":44477,"interest":2935,"pretax":107787,"tax":19651,"unusual":1868},{"period":"FY2025","revenue":281724,"opex":155712,"da":29433,"capex":64551,"interest":2385,"pretax":123627,"tax":21795,"unusual":5163},{"period":"FY2026","revenue":331839,"opex":162854,"da":38534,"capex":115948,"interest":3051,"pretax":165934,"tax":32185,"unusual":-10447}],"ttm":{"period":"TTM","revenue":346445,"opex":165636,"da":42131,"capex":135921,"interest":3223,"pretax":177586,"tax":34955,"unusual":-14217}},"overrides":{"revenueGrowth":null,"cashCostRatio":null,"upkeepCapex":null,"unusual":null,"taxRate":null},"debt":133931,"operatingLeases":27477,"borrowingRate":0.0567,"deposits":0,"liquidation":{"cash":64509,"receivables":62084,"inventory":1835,"ppe":377022,"otherTangible":136556,"intangibles":137397,"liabilities":308894,"preferredMinority":0},"notes":"Sample. Fiscal years end in June. Figures in USD millions from the 10-K filings and the September 2026 10-Q."};
+const KEY = 'evalcalc.v1', SCHEMA = 2, VERSION = '2.0';
+const DEFAULT_A = { yield30: 0.05243, rateOverride: null, inflation: 0.0209, mos: 0.3 };
+const SAMPLE = {"name":"Microsoft","symbol":"MSFT","price":422.28,"sharesMm":7426.19,"statementCurrency":"USD","dataAsOf":"2026-09-30","valuationDate":"2026-12-16","oe":{"netIncome":142631,"da":42131,"maintCapex":42131,"workingCapital":null},"growth":0.1,"growthYears":10,"cash":64509,"debt":133931,"notes":"Sample. Twelve months to September 2026: pre-tax income 177,586 less tax 34,955. Maintenance capex assumed equal to D&A, since most of the 135,921 of capex is growth spending. 10% growth is illustrative."};
 
 const $ = (id) => document.getElementById(id);
+const isNum = (x) => typeof x === 'number' && Number.isFinite(x);
+const N = (x) => (isNum(x) ? x : 0);
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const pad2 = (n) => String(n).padStart(2, '0');
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; };
-const emptyCol = (p = '') => Object.fromEntries([['period', p], ...HISTORY_FIELDS.map((f) => [f, null])]);
 
-// ---------- formatting ----------
 const usd = (v) => !isNum(v) ? '–' : (v < 0 ? '−$' : '$') + Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const usd0 = (v) => !isNum(v) ? '–' : Math.abs(v) >= 1000 ? (v < 0 ? '−$' : '$') + Math.abs(v).toLocaleString('en-US', { maximumFractionDigits: 0 }) : usd(v);
 const mm = (v) => !isNum(v) ? '–' : (v < 0 ? '−' : '') + Math.abs(v).toLocaleString('en-US', { maximumFractionDigits: 0 });
 const pct = (v, d = 1) => !isNum(v) ? '–' : (v < 0 ? '−' : '') + Math.abs(v * 100).toFixed(d) + '%';
 const num = (v, d = 1) => !isNum(v) ? '–' : v.toFixed(d);
@@ -658,138 +251,139 @@ function parseNum(s) {
 // ---------- state ----------
 function blankState(a) {
   return {
-    id: uid(), name: '', symbol: '', price: null, sharesMm: null, adrRatio: null,
-    statementCurrency: 'USD', fxRate: null, valuationDate: today(), dataAsOf: null,
-    history: { annual: Array.from({ length: 6 }, () => emptyCol()), ttm: emptyCol('TTM') },
-    overrides: { revenueGrowth: null, cashCostRatio: null, upkeepCapex: null, unusual: null, taxRate: null },
-    debt: null, operatingLeases: null, borrowingRate: null, deposits: null,
-    liquidation: { cash: null, receivables: null, inventory: null, ppe: null, otherTangible: null, intangibles: null, liabilities: null, preferredMinority: null },
-    notes: '', a: clone(a || DEFAULT_A),
+    id: uid(), name: '', symbol: '', price: null, sharesMm: null, adrRatio: null, statementCurrency: 'USD', fxRate: null,
+    valuationDate: today(), dataAsOf: null,
+    oe: { netIncome: null, da: null, maintCapex: null, workingCapital: null },
+    growth: null, growthYears: 10, cash: null, debt: null, notes: '', a: clone(a || DEFAULT_A),
   };
 }
 
-// Accepts a saved valuation, or a company file from the Evaluator repository
+// Old saves (six-year history model) become owner-earnings inputs from their latest year
+function fromHistory(c) {
+  const ttm = c.history?.ttm, ann = (c.history?.annual || []).filter(Boolean);
+  const last = ttm && isNum(ttm.revenue) && ttm.revenue !== 0 ? ttm : ann[ann.length - 1] || {};
+  const ni = isNum(last.pretax) ? last.pretax - N(last.tax) : null;
+  const maint = isNum(last.capex) && isNum(last.da) ? Math.min(last.capex, last.da) : (last.capex ?? null);
+  let g = isNum(c.overrides?.revenueGrowth) ? c.overrides.revenueGrowth : null;
+  const rev = ann.map((x) => x.revenue);
+  if (g === null && rev.length === 6 && rev.every((x) => isNum(x) && x > 0)) {
+    const a = (rev[0] + rev[1] + rev[2]) / 3, b = (rev[3] + rev[4] + rev[5]) / 3;
+    g = Math.max(-0.2, Math.min(0.2, Math.pow(b / a, 1 / 3) - 1));
+  }
+  return { oe: { netIncome: ni, da: last.da ?? null, maintCapex: maint, workingCapital: null }, growth: g, cash: c.liquidation?.cash ?? null };
+}
+
 function normalize(c, a) {
   const s = blankState(a);
-  for (const k of ['name', 'symbol', 'price', 'sharesMm', 'adrRatio', 'statementCurrency', 'fxRate', 'valuationDate', 'dataAsOf', 'debt', 'operatingLeases', 'borrowingRate', 'deposits']) if (c[k] !== undefined) s[k] = c[k];
-  if (c.id) s.id = c.id;
+  for (const k of ['id', 'name', 'symbol', 'price', 'sharesMm', 'adrRatio', 'statementCurrency', 'fxRate', 'valuationDate', 'dataAsOf', 'growth', 'growthYears', 'cash', 'debt']) if (c[k] !== undefined && c[k] !== '') s[k] = c[k];
   if (typeof c.notes === 'string') s.notes = c.notes;
   if (c.sample) s.sample = true;
-  Object.assign(s.overrides, c.overrides || {});
-  Object.assign(s.liquidation, c.liquidation || {});
-  const fix = (col, p) => { const o = emptyCol(p); if (col) for (const k of Object.keys(o)) if (col[k] !== undefined && col[k] !== '') o[k] = col[k]; return o; };
-  const ann = (c.history?.annual || []).slice(-6).map((x) => fix(x));
-  while (ann.length < 6) ann.unshift(emptyCol());
-  s.history = { annual: ann, ttm: fix(c.history?.ttm, 'TTM') };
-  if (c.a) { const d = clone(a || DEFAULT_A); s.a = { ...d, ...c.a, addons: { ...d.addons, ...(c.a.addons || {}) }, recovery: { ...d.recovery, ...(c.a.recovery || {}) } }; }
-  delete s.tier; delete s.a.premium; delete s.a.addons;
+  if (c.oe) Object.assign(s.oe, c.oe);
+  else if (c.history) { const h = fromHistory(c); s.oe = h.oe; if (s.growth === null) s.growth = h.growth; if (s.cash === null) s.cash = h.cash; s.converted = true; }
+  if (c.a) for (const k of Object.keys(DEFAULT_A)) if (c.a[k] !== undefined) s.a[k] = c.a[k];
+  if (!isNum(s.growthYears) || s.growthYears < 0) s.growthYears = 10;
   return s;
 }
 
 // ---------- model ----------
-function evaluate(s) {
-  const a = s.a;
-  const hor = isNum(a.horizon) ? Math.max(1, Math.min(50, Math.round(a.horizon))) : 50;
-  const tiers = {};
-  for (const k of TIERS) tiers[k] = { horizon: hor, addon: 0 };
-  const rec = {};
-  for (const k of Object.keys(DEFAULT_A.recovery)) rec[k] = N(a.recovery[k]);
-  const settings = {
-    discount: { treasury30y: N(a.yield30), yieldOverride: null, generalPremium: 0 },
-    growth: { inflationOverride: isNum(a.inflation) ? a.inflation : null, inflationMarket: null, fadeYears: isNum(a.fade) && a.fade >= 1 ? Math.round(a.fade) : 5, scenarioSpread: 0, growthCap: isNum(a.growthCap) ? a.growthCap : 0.2, marginOfSafety: N(a.mos), smoothedWeight: 1 },
-    tiers, liquidation: { recovery: rec, windDown: N(a.windDown) },
-  };
-  const cur = String(s.statementCurrency || 'USD').trim().toUpperCase() || 'USD';
-  const fx = isNum(s.fxRate) ? s.fxRate : (cur === 'USD' ? 1 : null);
-  const company = { symbol: s.symbol, statementCurrency: cur, sharesMm: s.sharesMm, adrRatio: s.adrRatio, dataAsOf: s.dataAsOf || null, history: s.history, overrides: s.overrides, debt: s.debt, operatingLeases: s.operatingLeases, borrowingRate: s.borrowingRate, deposits: s.deposits, liquidation: s.liquidation };
-  let r;
-  try { r = valueCompany(company, { tier: null }, isNum(s.price) ? s.price : null, settings, { rates: {} }, { today: today(), fxRate: fx === null ? undefined : fx, discountRate: a.rateOverride }); }
-  catch (e) { return { error: e.message }; }
-  r.cur = cur; r.fx = fx; r.mos = N(a.mos);
-  const warn = [];
-  if (!isNum(s.sharesMm) || s.sharesMm === 0) warn.push('Enter shares outstanding.');
-  if (fx === null) warn.push(`Enter how many US dollars one ${cur} buys.`);
-  if (!isNum(r.rates.I19)) warn.push('Enter revenue for the latest year or TTM.');
-  else if (!isNum(r.rates.I27)) warn.push('Enter operating expenses for the latest year or TTM.');
-  if (!isNum(r.rates.revenueGrowth.used)) warn.push('Enter six years of revenue, or set a starting growth override.');
-  if (!isNum(r.rates.cashCostRatio.used)) warn.push('Enter revenue and operating expenses, or set a cash cost ratio override.');
-  if (!isNum(s.price)) warn.push('Enter a price to see cost of $1, upside and implied growth.');
-  r.warn = warn;
-  return r;
+// Value of the owners' stake: owner earnings growing at g1 for n years, then at gT
+// forever, discounted at r, plus cash. Statement currency, millions.
+function stake(oe, n, g1, gT, r, cash) {
+  if (!(r > gT)) return null;
+  let pv = 0, e = oe, d = 1;
+  for (let t = 1; t <= n; t++) { e *= 1 + g1; d /= 1 + r; pv += e * d; }
+  const tv = e * (1 + gT) / (r - gT) * d;
+  return pv + tv + N(cash);
 }
-// Business bond yield: the single rate at which the projected owner earnings
-// (undiscounted, as the model projects them), a terminal value after the last
-// horizon year growing at inflation, and net cash equal today's price.
-function bondYield(r, s) {
-  const rows = (r.projection || []).filter((x) => x.inHorizon);
-  const sh = s.sharesMm, cv = r.inputs?.conversion, price = s.price;
-  if (!rows.length || !isNum(price) || price <= 0 || !N(sh) || !isNum(cv) || cv <= 0) return null;
-  const target = price * sh / cv;
-  const g = r.discounting.inflation, last = rows[rows.length - 1];
-  const nfa = N(r.discounting.netFastAssets);
-  const pv = (k) => { let v = nfa, d = 1; for (const x of rows) { d /= 1 + k; v += x.ownerEarnings * d; } return v + (last.ownerEarnings * (1 + g) / (k - g)) * d - target; };
-  let lo = g + 1e-6, hi = 5;
-  if (!(pv(lo) > 0) || pv(hi) > 0) return null;
-  for (let i = 0; i < 200; i++) { const m = (lo + hi) / 2; if (pv(m) > 0) lo = m; else hi = m; }
+function solve(f, lo, hi) { // f decreasing or increasing, sign change between lo and hi
+  let flo = f(lo), fhi = f(hi);
+  if (!isNum(flo) || !isNum(fhi) || flo * fhi > 0) return null;
+  for (let i = 0; i < 200; i++) { const m = (lo + hi) / 2, fm = f(m); if (!isNum(fm)) return null; if (fm * flo > 0) { lo = m; flo = fm; } else hi = m; }
   return (lo + hi) / 2;
 }
-const summaryOf = (r, s) => ({ yld: bondYield(r, s), fv: r.fairValue?.perAdr ?? null, price: isNum(s.price) ? s.price : null, cost: r.lead?.costOfDollar ?? null, buyBelow: r.fairValue?.buyBelow ?? null, upside: r.lead?.upside ?? null, rate: r.discounting?.discountRate ?? null, growth: r.rates?.revenueGrowth.used ?? null });
+
+function evaluate(s) {
+  const a = s.a, o = s.oe;
+  const cur = String(s.statementCurrency || 'USD').trim().toUpperCase() || 'USD';
+  const fx = isNum(s.fxRate) ? s.fxRate : (cur === 'USD' ? 1 : null);
+  const conv = fx === null ? null : (N(s.adrRatio) === 0 ? 1 : s.adrRatio) * fx;
+  const oe = isNum(o.netIncome) ? o.netIncome + N(o.da) - N(o.maintCapex) - N(o.workingCapital) : null;
+  const rate = isNum(a.rateOverride) ? a.rateOverride : N(a.yield30);
+  const gT = N(a.inflation), g1 = isNum(s.growth) ? s.growth : gT, n = Math.max(0, Math.min(50, Math.round(N(s.growthYears))));
+  const sh = s.sharesMm, price = isNum(s.price) && s.price > 0 ? s.price : null;
+  const ps = (v) => (!isNum(v) || !N(sh) || !isNum(conv)) ? null : v / sh * conv;
+  const warn = [];
+  if (!isNum(o.netIncome)) warn.push('Enter net income for a normal year.');
+  if (!N(sh)) warn.push('Enter shares outstanding.');
+  if (fx === null) warn.push(`Enter how many US dollars one ${cur} buys.`);
+  if (!(rate > gT)) warn.push('The discount rate must be above long-run growth, or the value is unlimited.');
+  if (!price) warn.push('Enter a price to see cost of $1, bond yield and upside.');
+
+  const eq = isNum(oe) ? stake(oe, n, g1, gT, rate, s.cash) : null;
+  const iv = ps(eq);
+  const target = price && N(sh) && isNum(conv) ? price * sh / conv : null;
+  const bondYield = isNum(oe) && target !== null ? solve((r) => stake(oe, n, g1, gT, r, s.cash) - target, gT + 1e-7, 5) : null;
+  const implied = isNum(oe) && oe > 0 && target !== null && n > 0 && rate > gT ? solve((g) => stake(oe, n, g, gT, rate, s.cash) - target, -0.5, 1.5) : null;
+  const rows = [];
+  if (isNum(oe)) { let e = oe, d = 1; for (let t = 1; t <= n; t++) { e *= 1 + g1; d /= 1 + rate; rows.push({ year: t, oe: e, df: d, pv: e * d }); } }
+  const lastE = rows.length ? rows[rows.length - 1].oe : oe, lastD = rows.length ? rows[rows.length - 1].df : 1;
+  const tv = isNum(oe) && rate > gT ? lastE * (1 + gT) / (rate - gT) * lastD : null;
+  const dSens = [-0.01, -0.005, 0, 0.005, 0.01], gSens = [-0.04, -0.02, 0, 0.02, 0.04];
+  const sens = { rates: dSens.map((d) => rate + d), growths: gSens.map((d) => g1 + d) };
+  sens.values = sens.rates.map((r) => sens.growths.map((g) => isNum(oe) ? ps(stake(oe, n, g, gT, r, s.cash)) : null));
+  const yearsToRepay = !N(s.debt) ? 0 : isNum(oe) && oe > 0 ? s.debt / oe : 'never';
+  const lev = yearsToRepay === 'never' || yearsToRepay > 8 ? 'Red' : yearsToRepay > 5 ? 'Amber' : 'Green';
+  let age = null;
+  if (s.dataAsOf) { const t = new Date(today() + 'T00:00:00Z'), d = new Date(s.dataAsOf + 'T00:00:00Z'); if (!isNaN(d)) age = Math.round((Math.floor((t - d) / 86400000) / 30.44) * 10) / 10; }
+  return {
+    cur, conv, oe, rate, gT, g1, n, price, ps, warn, rows, tv, sens, age, lev, yearsToRepay, mos: N(a.mos), treasury: N(a.yield30),
+    iv, eq, bondYield, implied,
+    buy: isNum(iv) ? iv * (1 - N(a.mos)) : null,
+    cost: isNum(iv) && iv > 0 && price ? price / iv : null,
+    upside: isNum(iv) && iv !== 0 && price ? iv / price - 1 : null,
+    stress: isNum(eq) ? ps(eq - N(s.debt)) : null,
+    oeYield: price && isNum(ps(oe)) ? ps(oe) / price : null,
+  };
+}
+const summaryOf = (r) => ({ fv: r.iv, price: r.price, cost: r.cost, yld: r.bondYield, buyBelow: r.buy, upside: r.upside, rate: r.rate, growth: r.g1 });
 
 // ---------- storage ----------
 let storageOk = true;
 let store = { schema: SCHEMA, records: [], draft: null, defaults: null };
 try {
   const raw = localStorage.getItem(KEY);
-  if (raw) { const p = JSON.parse(raw); if (p && Array.isArray(p.records)) store = { ...store, ...p }; }
+  if (raw) { const p = JSON.parse(raw); if (p && Array.isArray(p.records)) store = { ...store, ...p, schema: SCHEMA }; }
 } catch (e) { storageOk = false; }
 function persist() {
-  try { localStorage.setItem(KEY, JSON.stringify(store)); hideBanner(); return true; }
+  try { localStorage.setItem(KEY, JSON.stringify(store)); if (storageOk) $('banner').style.display = 'none'; return true; }
   catch (e) { showBanner('This browser would not save: ' + (e.message || e) + '. Copy a backup from Backup and transfer before you close the page.'); return false; }
 }
 function showBanner(t) { const b = $('banner'); b.textContent = t; b.style.display = 'block'; }
-function hideBanner() { if (storageOk) $('banner').style.display = 'none'; }
 if (!storageOk) showBanner('This browser is blocking storage, so nothing you save will last. Copy a backup from Backup and transfer before you close the page.');
 
-const defaults = () => store.defaults || DEFAULT_A;
-let S = store.draft ? normalize(store.draft, defaults()) : normalize(SAMPLE, defaults());
-if (!store.draft) { S.sample = true; S.a = clone(defaults()); }
+const defaults = () => { const d = clone(DEFAULT_A); if (store.defaults) for (const k of Object.keys(d)) if (store.defaults[k] !== undefined) d[k] = store.defaults[k]; return d; };
+const fresh = !store.draft || (!store.draft.oe && !store.draft.history);
+let S = fresh ? normalize(SAMPLE, defaults()) : normalize(store.draft, defaults());
+if (fresh) S.sample = true;
 const undoStack = [];
-
 let draftT;
 function saveDraft() { clearTimeout(draftT); draftT = setTimeout(() => { store.draft = S; persist(); }, 400); }
 addEventListener('pagehide', () => { clearTimeout(draftT); store.draft = S; persist(); });
 
 // ---------- inputs ----------
 const FIELDS = {
-  fCompany: [['name', 'Company', 'text'], ['symbol', 'Ticker', 'text'], ['price', 'Price per share or ADR, USD', 'num'], ['sharesMm', 'Shares outstanding, millions', 'num', 'All classes, same report as the balance sheet'], ['adrRatio', 'Shares per ADR', 'num', 'Empty means 1'], ['statementCurrency', 'Statement currency', 'text'], ['fxRate', 'US dollars per unit', 'num', 'Empty means 1 for USD'], ['dataAsOf', 'Latest report period end', 'date'], ['valuationDate', 'Valuation date', 'date']],
-  fDiscount: [['a.yield30', '30-year Treasury yield', 'pct', 'The discount rate'], ['a.rateOverride', 'Discount rate override', 'pct', 'Optional floor; empty uses the yield'], ['a.inflation', 'Inflation, long-run growth', 'pct', 'Growth fades to this'], ['a.mos', 'Margin of safety', 'pct']],
-  fGrowth: [['a.fade', 'Fade years', 'num'], ['a.horizon', 'Horizon, years', 'num', 'Up to 50'], ['a.growthCap', 'Growth cap', 'pct']],
-  fOverrides: [['overrides.revenueGrowth', 'Starting revenue growth', 'pct'], ['overrides.cashCostRatio', 'Target cash cost ratio', 'pct'], ['overrides.upkeepCapex', 'Upkeep capex, % of revenue', 'pct'], ['overrides.unusual', 'Unusual items, % of revenue', 'pct'], ['overrides.taxRate', 'Tax rate', 'pct']],
-  fDebt: [['debt', 'Total debt incl. leases', 'num'], ['operatingLeases', 'Of which operating leases', 'num', 'Excluded from interest'], ['borrowingRate', 'Borrowing rate', 'pct', 'Bond yield, or Treasury + spread'], ['deposits', 'Customer deposits', 'num', 'Banks only; 0 otherwise']],
-  fBs: [['liquidation.cash', 'Cash & short-term investments'], ['liquidation.receivables', 'Receivables'], ['liquidation.inventory', 'Inventory'], ['liquidation.ppe', 'Property, plant & equipment'], ['liquidation.otherTangible', 'Other tangible assets'], ['liquidation.intangibles', 'Goodwill & intangibles'], ['liquidation.liabilities', 'Total liabilities'], ['liquidation.preferredMinority', 'Preferred & minority interests']].map((x) => [...x, 'num']),
-  fRecovery: [['a.recovery.cash', 'Cash'], ['a.recovery.receivables', 'Receivables'], ['a.recovery.inventory', 'Inventory'], ['a.recovery.ppe', 'PP&E'], ['a.recovery.otherTangible', 'Other tangible'], ['a.recovery.intangibles', 'Intangibles'], ['a.windDown', 'Wind-down costs']].map((x) => [...x, 'pct']),
+  fCompany: [['name', 'Company', 'text'], ['symbol', 'Ticker', 'text'], ['price', 'Price per share, USD', 'num'], ['sharesMm', 'Shares outstanding, millions', 'num'], ['dataAsOf', 'Figures as of', 'date'], ['valuationDate', 'Valuation date', 'date']],
+  fForeign: [['statementCurrency', 'Statement currency', 'text'], ['fxRate', 'US dollars per unit', 'num', 'Empty means 1 for USD'], ['adrRatio', 'Shares per ADR', 'num', 'Empty means 1']],
+  fOe: [['oe.netIncome', 'Net income', 'num'], ['oe.da', 'Plus D&A and other non-cash charges', 'num'], ['oe.maintCapex', 'Less maintenance capex', 'num'], ['oe.workingCapital', 'Less extra working capital', 'num']],
+  fGrowth: [['growth', 'Owner-earnings growth', 'pct', 'For the first stretch of years'], ['growthYears', 'Years of that growth', 'num', 'Then growth at inflation forever'], ['a.inflation', 'Long-run growth (inflation)', 'pct'], ['a.yield30', '30-year Treasury yield', 'pct', 'The discount rate'], ['a.rateOverride', 'Discount rate override', 'pct', 'Optional; empty uses the yield'], ['a.mos', 'Margin of safety', 'pct', 'Sets the buy-below price']],
+  fBs: [['cash', 'Cash and investments', 'num', 'Added to the value'], ['debt', 'Total debt', 'num', 'For the after-debt value and leverage']],
 };
 const getP = (o, p) => p.split('.').reduce((x, k) => (x == null ? undefined : x[k]), o);
 const setP = (o, p, v) => { const ks = p.split('.'); const last = ks.pop(); ks.reduce((x, k) => (x[k] ??= {}), o)[last] = v; };
 const fid = (p) => 'f-' + p.replace(/\./g, '-');
-
 for (const [box, list] of Object.entries(FIELDS)) {
-  $(box).innerHTML = list.map(([p, label, t, hint]) => {
-    const ctl = t === 'tier'
-      ? `<select id="${fid(p)}" data-k="${p}" data-t="tier">${['', 'S', 'A', 'B', 'C'].map((x) => `<option value="${x}">${x || 'Unrated'}</option>`).join('')}</select>`
-      : `<input id="${fid(p)}" data-k="${p}" data-t="${t}" ${t === 'text' ? 'type="text" autocomplete="off"' : t === 'date' ? 'type="date"' : 'type="text" inputmode="decimal" autocomplete="off"'} placeholder="${t === 'text' || t === 'date' ? '' : ' '}"${p.startsWith('overrides.') || p === 'a.rateOverride' ? ' class="ov"' : ''}>`;
-    return `<label class="f" for="${fid(p)}"><span>${esc(label)}</span><span class="in${t === 'pct' ? ' pc' : ''}">${ctl}</span><small>${hint ? esc(hint) : ''}</small></label>`;
-  }).join('');
+  $(box).innerHTML = list.map(([p, label, t, hint]) => `<label class="f" for="${fid(p)}"><span>${esc(label)}</span><span class="in${t === 'pct' ? ' pc' : ''}"><input id="${fid(p)}" data-k="${p}" data-t="${t}" ${t === 'text' ? 'type="text" autocomplete="off"' : t === 'date' ? 'type="date"' : 'type="text" inputmode="decimal" autocomplete="off"'} placeholder=" "${p === 'a.rateOverride' ? ' class="ov"' : ''}></span><small>${hint ? esc(hint) : ''}</small></label>`).join('');
 }
-
-function histHTML() {
-  const head = `<tr class="per"><td>Period</td>${[0, 1, 2, 3, 4, 5, 6].map((c) => `<td><input data-g="-1,${c}" aria-label="Period ${c + 1}" placeholder="${c === 6 ? 'TTM' : 'FY' + (c + 1)}"></td>`).join('')}</tr>`;
-  const rows = HISTORY_FIELDS.map((f, r) => `<tr><td>${esc(HL[f])}</td>${[0, 1, 2, 3, 4, 5, 6].map((c) => `<td><input data-g="${r},${c}" inputmode="decimal" autocomplete="off" aria-label="${esc(HL[f])} ${c === 6 ? 'TTM' : 'year ' + (c + 1)}"></td>`).join('')}</tr>`).join('');
-  $('hist').innerHTML = head + rows;
-}
-histHTML();
-const col = (c) => (c === 6 ? S.history.ttm : S.history.annual[c]);
-
 function show(el, v) {
   const t = el.dataset.t;
   if (t === 'pct') el.value = isNum(v) ? String(+(v * 100).toFixed(4)) : '';
@@ -799,294 +393,154 @@ function show(el, v) {
 }
 function fillForm() {
   document.querySelectorAll('[data-k]').forEach((el) => show(el, getP(S, el.dataset.k)));
-  fillHist();
   $('notes').value = S.notes || '';
   $('sampleNote').hidden = !S.sample;
 }
-function fillHist() {
-  document.querySelectorAll('[data-g]').forEach((el) => {
-    const [r, c] = el.dataset.g.split(',').map(Number);
-    const v = r < 0 ? col(c).period : col(c)[HISTORY_FIELDS[r]];
-    el.value = r < 0 ? (v ?? '') : (isNum(v) ? String(v) : '');
-    el.classList.remove('bad');
-  });
-}
 function touched() { if (S.sample) { S.sample = false; $('sampleNote').hidden = true; } schedule(); saveDraft(); }
-
 document.addEventListener('input', (e) => {
   const el = e.target;
   if (el.dataset.k) {
-    const t = el.dataset.t;
-    let v;
+    const t = el.dataset.t; let v;
     if (t === 'pct' || t === 'num') { const n = parseNum(el.value); el.classList.toggle('bad', Number.isNaN(n)); v = Number.isNaN(n) ? null : (n !== null && t === 'pct' ? n / 100 : n); }
-    else if (t === 'tier') v = el.value;
     else v = el.value.trim() === '' ? (t === 'date' ? null : '') : el.value;
-    setP(S, el.dataset.k, v);
-    touched();
-  } else if (el.dataset.g) {
-    const [r, c] = el.dataset.g.split(',').map(Number);
-    if (r < 0) col(c).period = el.value;
-    else { const n = parseNum(el.value); el.classList.toggle('bad', Number.isNaN(n)); col(c)[HISTORY_FIELDS[r]] = Number.isNaN(n) ? null : n; }
-    touched();
+    setP(S, el.dataset.k, v); touched();
   } else if (el.id === 'notes') { S.notes = el.value; touched(); }
   else if (el.id === 'q') renderRecords();
-});
-
-// paste a block from a spreadsheet into the history grid
-$('hist').addEventListener('paste', (e) => {
-  const el = e.target;
-  if (!el.dataset.g) return;
-  const text = (e.clipboardData || window.clipboardData).getData('text');
-  if (!/[\t\n]/.test(text.trim())) return;
-  e.preventDefault();
-  const [r0, c0] = el.dataset.g.split(',').map(Number);
-  text.replace(/\r/g, '').split('\n').filter((l) => l.trim() !== '').forEach((line, i) => {
-    const r = r0 + i;
-    if (r >= HISTORY_FIELDS.length) return;
-    line.split('\t').forEach((cell, j) => {
-      const c = c0 + j;
-      if (c > 6) return;
-      if (r < 0) col(c).period = cell.trim();
-      else { const n = parseNum(cell); col(c)[HISTORY_FIELDS[r]] = Number.isNaN(n) ? null : n; }
-    });
-  });
-  fillHist();
-  touched();
 });
 
 // ---------- rendering ----------
 let raf = 0;
 function schedule() { if (!raf) raf = requestAnimationFrame(() => { raf = 0; render(); }); }
-
-function costTone(c, mos) { return !isNum(c) ? '' : c <= 1 - mos ? 'g' : c < 1 ? 'a' : 'r'; }
+const costTone = (c, mos) => !isNum(c) ? '' : c <= 1 - mos ? 'g' : c < 1 ? 'a' : 'r';
 
 function render() {
   const r = evaluate(S);
-  if (r.error) { $('summary').innerHTML = `<div class="warns"><p>${esc(r.error)}</p></div>`; return; }
-  const fv = r.fairValue, price = isNum(S.price) ? S.price : null, rt = r.rates;
+  $('f-a-rateOverride').placeholder = String(+(N(S.a.yield30) * 100).toFixed(2));
+  $('f-growth').placeholder = String(+(r.gT * 100).toFixed(2));
+  $('oeSum').innerHTML = `<span>Owner earnings</span><b>${mm(r.oe)}</b><span>${isNum(r.ps(r.oe)) ? usd(r.ps(r.oe)) + ' per share' : ''}${isNum(r.oeYield) ? ' · ' + pct(r.oeYield, 2) + ' of the price' : ''}</span>`;
 
-  // placeholders show what the history gives
-  const ph = { 'overrides.revenueGrowth': null, 'overrides.cashCostRatio': rt.cashCostRatio.pattern === 'Structural' ? rt.cashCostRatio.today : rt.cashCostRatio.historical, 'overrides.upkeepCapex': (rt.capex.historical === null || rt.capex.da === null) ? rt.capex.historical : Math.min(rt.capex.historical, rt.capex.da), 'overrides.unusual': rt.unusual.historical, 'overrides.taxRate': rt.taxRate.historical };
-  const cap = isNum(S.a.growthCap) ? S.a.growthCap : 0.2;
-  if (isNum(rt.revenueGrowth.historical)) ph['overrides.revenueGrowth'] = Math.max(-cap, Math.min(cap, rt.revenueGrowth.historical));
-  const base = N(S.a.yield30);
-  ph['a.rateOverride'] = base;
-  for (const [p, v] of Object.entries(ph)) { const el = $(fid(p)); if (el) el.placeholder = isNum(v) ? String(+(v * 100).toFixed(2)) : ' '; }
-
-  // summary rail
-  const tone = costTone(r.lead.costOfDollar, r.mos);
-  const lev = r.leverage.flag, cyc = r.cycle.flag;
+  const tone = costTone(r.cost, r.mos);
+  const spread = isNum(r.bondYield) ? r.bondYield - r.treasury : null;
   const chips = [];
-  if (isNum(fv.perAdr)) {
-    chips.push(`<span class="chip ${lev === 'Red' ? 'r' : lev === 'Amber' ? 'a' : lev === 'Green' ? 'g' : ''}">Leverage ${esc(lev.toLowerCase())}</span>`);
-    chips.push(`<span class="chip ${cyc === 'Normal' ? 'g' : 'a'}">Cycle ${esc(cyc.toLowerCase())}</span>`);
-    const age = r.lead.dataAgeMonths;
-    if (isNum(age)) chips.push(`<span class="chip ${age > 12 ? 'r' : age > 6 ? 'a' : 'g'}">Data ${num(age)} months old</span>`);
-    if (fv.perAdr < 0) chips.push('<span class="chip r">Negative value</span>');
-    if (rt.isBank) chips.push('<span class="chip b">Bank rules</span>');
+  if (isNum(r.iv)) {
+    chips.push(`<span class="chip ${r.lev === 'Red' ? 'r' : r.lev === 'Amber' ? 'a' : 'g'}">Leverage ${r.lev.toLowerCase()}</span>`);
+    if (isNum(r.age)) chips.push(`<span class="chip ${r.age > 12 ? 'r' : r.age > 6 ? 'a' : 'g'}">Data ${num(r.age)} months old</span>`);
+    if (r.iv < 0) chips.push('<span class="chip r">Negative value</span>');
   }
   const prev = store.records.find((x) => x.inputs && S.symbol && String(x.inputs.symbol).toUpperCase() === String(S.symbol).toUpperCase());
-  const ig = fv.impliedGrowth;
-  const yld = bondYield(r, S), ty = N(S.a.yield30), spread = isNum(yld) ? yld - ty : null;
   $('summary').innerHTML = `
     <h2>${esc(S.name || S.symbol || 'Untitled')}${S.symbol && S.name ? ` <span class="tag">${esc(S.symbol)}</span>` : ''}</h2>
     <div class="kpis">
-      <div class="kpi"><span>Cost of $1</span><b class="${tone}">${isNum(r.lead.costOfDollar) ? usd(r.lead.costOfDollar) : '–'}</b><small>Price ÷ value</small></div>
-      <div class="kpi"><span>Bond yield</span><b class="${isNum(spread) ? (spread >= 0 ? 'g' : 'r') : ''}">${pct(yld, 2)}</b><small>Treasury ${pct(ty, 2)}${isNum(spread) ? `<br>${spread >= 0 ? '+' : '−'}${Math.abs(spread * 100).toFixed(2)} pts` : ''}</small></div>
-      <div class="kpi"><span>Intrinsic value</span><b class="b">${usd(fv.perAdr)}</b><small>Per share, no margin of safety</small></div>
+      <div class="kpi"><span>Cost of $1</span><b class="${tone}">${isNum(r.cost) ? usd(r.cost) : '–'}</b><small>Price ÷ value</small></div>
+      <div class="kpi"><span>Bond yield</span><b class="${isNum(spread) ? (spread >= 0 ? 'g' : 'r') : ''}">${pct(r.bondYield, 2)}</b><small>Treasury ${pct(r.treasury, 2)}${isNum(spread) ? `<br>${spread >= 0 ? '+' : '−'}${Math.abs(spread * 100).toFixed(2)} pts` : ''}</small></div>
+      <div class="kpi"><span>Intrinsic value</span><b class="b">${usd0(r.iv)}</b><small>Per share, no margin of safety</small></div>
     </div>
-    ${gauge(price, fv.perAdr, fv.buyBelow, r.liquidation.perAdr)}
+    ${gauge(r.price, r.iv, r.buy)}
     <dl class="mini">
-      <dt>Buy below</dt><dd>${usd(fv.buyBelow)}</dd>
-      <dt>Upside to fair value</dt><dd class="${isNum(r.lead.upside) ? (r.lead.upside >= 0 ? 'g' : 'r') : ''}">${pct(r.lead.upside)}</dd>
-      <dt>After repaying all debt</dt><dd>${usd(fv.debtStressPerAdr)}</dd>
-      <dt>Growth the price implies</dt><dd>${typeof ig === 'string' ? esc(ig) : pct(ig, 0)}</dd>
-      <dt>Liquidation value</dt><dd>${usd(r.liquidation.perAdr)}</dd>
-      <dt>Discount rate</dt><dd>${pct(r.discounting.discountRate, 2)}</dd>
-      <dt>Starting growth</dt><dd>${pct(rt.revenueGrowth.used)}</dd>
-      <dt>Inflation</dt><dd>${pct(r.discounting.inflation, 2)}</dd>
+      <dt>Price</dt><dd>${usd(r.price)}</dd>
+      <dt>Buy below</dt><dd>${usd(r.buy)}</dd>
+      <dt>Upside to value</dt><dd class="${isNum(r.upside) ? (r.upside >= 0 ? 'g' : 'r') : ''}">${pct(r.upside)}</dd>
+      <dt>After repaying all debt</dt><dd>${usd(r.stress)}</dd>
+      <dt>Growth the price implies</dt><dd>${pct(r.implied)}</dd>
+      <dt>Owner-earnings yield</dt><dd>${pct(r.oeYield, 2)}</dd>
+      <dt>Discount rate</dt><dd>${pct(r.rate, 2)}</dd>
+      <dt>Years to repay debt</dt><dd>${typeof r.yearsToRepay === 'string' ? 'never' : num(r.yearsToRepay)}</dd>
     </dl>
     <div class="chips">${chips.join('')}</div>
+    ${S.converted ? '<div class="warns"><p>Converted from an older save: owner earnings come from its latest year, with maintenance capex taken as the smaller of capex and D&amp;A. Check them.</p></div>' : ''}
     ${r.warn.length ? `<div class="warns">${r.warn.map((w) => `<p>${esc(w)}</p>`).join('')}</div>` : ''}
-    ${prev ? `<p class="prev">Last saved ${esc(when(prev.savedAt))}: ${usd(prev.summary?.fv)} fair value at ${usd(prev.summary?.price)}.</p>` : ''}
+    ${prev ? `<p class="prev">Last saved ${esc(when(prev.savedAt))}: ${usd(prev.summary?.fv)} value at ${usd(prev.summary?.price)}.</p>` : ''}
     <div class="tools"><button class="btn pri" data-act="save">Save to record</button></div>`;
-
-  $('dock').innerHTML = `<div><span>Intrinsic value<b>${usd(fv.perAdr)}</b></span><span>Cost of $1<b class="${tone}">${isNum(r.lead.costOfDollar) ? usd(r.lead.costOfDollar) : '–'}</b></span><span>Bond yield<b>${pct(yld, 2)}</b></span></div><button class="btn pri" data-act="save">Save</button>`;
-
-  renderBridge(r);
-  renderSens(r, price);
-  renderRates(r);
-  renderChecks(r);
-  renderLiq(r);
-  renderProj(r);
+  $('dock').innerHTML = `<div><span>Cost of $1<b class="${tone}">${isNum(r.cost) ? usd(r.cost) : '–'}</b></span><span>Bond yield<b>${pct(r.bondYield, 2)}</b></span><span>Value<b>${usd0(r.iv)}</b></span></div><button class="btn pri" data-act="save">Save</button>`;
+  renderBridge(r); renderSens(r); renderProj(r);
 }
 
-function gauge(price, fv, buy, liq) {
-  const vals = [price, fv, buy, liq].filter((v) => isNum(v) && v > 0);
+function gauge(price, fv, buy) {
+  const vals = [price, fv, buy].filter((v) => isNum(v) && v > 0);
   if (!vals.length || !isNum(fv) || fv <= 0) return '';
-  const max = Math.max(...vals) * 1.12;
-  const x = (v) => Math.max(0, Math.min(100, (v / max) * 100));
-  return `<div class="gauge" aria-label="Price against fair value">
-    <div class="trk"></div>
-    ${isNum(buy) && buy > 0 ? `<div class="buy" style="width:${x(buy)}%"></div>` : ''}
-    <div class="fv" style="width:${x(fv)}%"></div>
+  const max = Math.max(...vals) * 1.12, x = (v) => Math.max(0, Math.min(100, (v / max) * 100));
+  return `<div class="gauge" aria-label="Price against intrinsic value"><div class="trk"></div>
+    ${isNum(buy) && buy > 0 ? `<div class="buy" style="width:${x(buy)}%"></div>` : ''}<div class="fv" style="width:${x(fv)}%"></div>
     ${isNum(price) ? `<div class="mk" style="left:${x(price)}%"></div><div class="lb t" style="left:${Math.min(88, Math.max(12, x(price)))}%">Price ${usd(price)}</div>` : ''}
-    <div class="lb bt" style="left:${Math.min(88, Math.max(12, x(fv)))}%">Fair value</div>
-  </div>`;
+    <div class="lb bt" style="left:${Math.min(88, Math.max(12, x(fv)))}%">Intrinsic value</div></div>`;
 }
-
-function perShare(r) { const sh = S.sharesMm, cv = r.inputs.conversion; return (v) => (!isNum(v) || !N(sh) || !isNum(cv)) ? null : (v / sh) * cv; }
 
 function renderBridge(r) {
-  const ps = perShare(r), rows = r.projection;
-  if (!rows.length || ps(1) === null) { $('bridge').innerHTML = '<p class="empty">The build-up appears once the model has revenue, costs, shares and FX.</p>'; return; }
-  const seg = (a, b) => ps(rows.filter((x) => x.year >= a && x.year <= b).reduce((s, x) => s + x.presentValue, 0));
-  const items = [['Years 1–10', seg(1, 10)], ['Years 11–25', seg(11, 25)], ['Years 26–50', seg(26, 50)], ['Net cash', ps(r.discounting.netFastAssets)]];
-  const fv = r.fairValue.perAdr, stress = r.fairValue.debtStressPerAdr;
-  const max = Math.max(...items.map((x) => Math.abs(N(x[1]))), Math.abs(N(fv)), 1e-9);
+  if (!isNum(r.iv)) { $('bridge').innerHTML = '<p class="empty">Appears once there are owner earnings, shares and a discount rate above long-run growth.</p>'; return; }
+  const items = [[`Years 1–${r.n}`, r.ps(r.rows.reduce((s, x) => s + x.pv, 0))], ['After that', r.ps(r.tv)], ['Cash', r.ps(N(S.cash))]];
+  const max = Math.max(...items.map((x) => Math.abs(N(x[1]))), Math.abs(r.iv), 1e-9);
   let acc = 0;
-  const bars = items.map(([l, v]) => {
-    const from = v >= 0 ? acc : acc + v; acc += N(v);
-    return `<div class="row"><span>${l}</span><span class="t"><i style="left:${(Math.max(0, from) / max) * 100}%;width:${(Math.abs(N(v)) / max) * 100}%;${v < 0 ? 'background:var(--red)' : ''}"></i></span><span class="v">${usd(v)}</span></div>`;
-  }).join('');
-  const pvs = rows.map((x) => x.presentValue), top = Math.max(...pvs.map(Math.abs), 1e-9);
+  const bars = items.map(([l, v]) => { const from = v >= 0 ? acc : acc + v; acc += N(v); return `<div class="row"><span>${l}</span><span class="t"><i style="left:${(Math.max(0, from) / max) * 100}%;width:${(Math.abs(N(v)) / max) * 100}%;${v < 0 ? 'background:var(--red)' : ''}"></i></span><span class="v">${usd(v)}</span></div>`; }).join('');
   $('bridge').innerHTML = `<div class="rows">${bars}
-    <div class="row tot"><span>Fair value</span><span class="t"><i style="left:0;width:${(Math.max(0, N(fv)) / max) * 100}%"></i></span><span class="v">${usd(fv)}</span></div>
-    <div class="row"><span>Less all debt</span><span></span><span class="v">${usd(stress)}</span></div></div>
-    <h3 style="margin-top:18px">Present value of each year's owner earnings</h3>
-    <div class="cols">${rows.map((x) => `<i class="${x.presentValue < 0 ? 'neg' : ''}${x.inHorizon ? '' : ' out'}" style="height:${(Math.abs(x.presentValue) / top) * 100}%" title="Year ${x.year}: ${mm(x.presentValue)}"></i>`).join('')}</div>
-    <div class="axis"><span>Year 1</span><span>25</span><span>50</span></div>`;
+    <div class="row tot"><span>Intrinsic value</span><span class="t"><i style="left:0;width:${(Math.max(0, r.iv) / max) * 100}%"></i></span><span class="v">${usd(r.iv)}</span></div>
+    <div class="row"><span>Less all debt</span><span></span><span class="v">${usd(r.stress)}</span></div></div>
+    <p class="hint">Owner earnings grow ${pct(r.g1)} a year for ${r.n} years, then ${pct(r.gT, 2)} forever, discounted at ${pct(r.rate, 2)}.</p>`;
 }
 
-function renderSens(r, price) {
-  const s = r.sensitivity;
-  if (!s.values.flat().some(isNum)) { $('sens').innerHTML = '<p class="empty">Appears once the model has a fair value.</p>'; return; }
-  const mos = r.mos;
-  const cls = (v, i, j) => [i === 2 && j === 2 ? 'c' : '', !isNum(v) || !isNum(price) ? '' : v * (1 - mos) >= price ? 'buy' : v >= price ? 'ok' : 'dear'].join(' ');
-  $('sens').innerHTML = `<div class="scroll"><table class="sens"><thead><tr><th>Discount ↓ · Inflation →</th>${s.inflations.map((x) => `<th>${pct(x)}</th>`).join('')}</tr></thead>
-    <tbody>${s.rates.map((rate, i) => `<tr><th>${pct(rate, 2)}</th>${s.values[i].map((v, j) => `<td class="${cls(v, i, j)}">${usd(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
-    <p class="legend">${isNum(price) ? `Green: price ${usd(price)} is below the buy-below price. Amber: below fair value but inside the margin of safety. Red: above fair value. ` : ''}Outlined: your inputs.</p>`;
-}
-
-function renderRates(r) {
-  const t = r.rates;
-  const row = (l, h, today, ov, used) => `<tr><td>${l}</td><td class="n">${h}</td><td class="n">${today}</td><td class="n">${ov}</td><td class="n"><b>${used}</b></td></tr>`;
-  $('rates').innerHTML = `<table class="stack"><thead><tr><th>Measure</th><th>History</th><th>Today</th><th>Override</th><th>Used</th></tr></thead><tbody>
-    ${row('Revenue growth', pct(t.revenueGrowth.historical), '–', pct(t.revenueGrowth.override), pct(t.revenueGrowth.used))}
-    ${row('Cash cost ratio', pct(t.cashCostRatio.historical), pct(t.cashCostRatio.today), pct(t.cashCostRatio.override), pct(t.cashCostRatio.used))}
-    ${row('Upkeep capex', pct(t.capex.historical), 'D&A ' + pct(t.capex.da), pct(t.capex.override), pct(t.capex.used))}
-    ${row('Unusual items', pct(t.unusual.historical), '–', pct(t.unusual.override), pct(t.unusual.used))}
-    ${row('Tax rate', pct(t.taxRate.historical), '–', pct(t.taxRate.override), pct(t.taxRate.used))}
-    </tbody></table>
-    <dl class="mini">
-      <dt>Cost pattern</dt><dd>${esc(t.cashCostRatio.pattern || '–')}</dd>
-      <dt>${t.isBank ? 'Net assets per $ of revenue' : 'PP&E per $ of revenue'}</dt><dd>${num(t.capex.growthIntensity, 2)}</dd>
-      <dt>Starting revenue</dt><dd>${mm(t.I19)}</dd>
-      <dt>Interest, year 1</dt><dd>${mm(r.discounting.annualInterest)}</dd>
-      <dt>Statement to USD per share</dt><dd>${isNum(r.inputs.conversion) ? +r.inputs.conversion.toFixed(6) : '–'}</dd>
-    </dl>
-    <p class="hint">History growth is the three-year average against the three before it, capped at ±${pct(isNum(S.a.growthCap) ? S.a.growthCap : 0.2, 0)}. The cost ratio heads to its six-year average if costs swing, or stays at today's level if they trend one way (structural).</p>`;
-}
-
-function renderChecks(r) {
-  const L = r.leverage, C = r.cycle;
-  const f = (v, d) => (typeof v === 'string' ? esc(v) : num(v, d));
-  $('checks').innerHTML = `<h3>Leverage <span class="chip ${L.flag === 'Red' ? 'r' : L.flag === 'Amber' ? 'a' : L.flag === 'Green' ? 'g' : ''}">${esc(L.flag)}</span></h3>
-    <dl class="mini">
-      <dt>Profit before interest</dt><dd>${mm(L.profitBeforeInterest)}</dd>
-      <dt>Interest at today's rate</dt><dd>${mm(L.interestAtCurrentRate)}</dd>
-      <dt>Interest coverage</dt><dd>${f(L.interestCoverage, 1)}${isNum(L.interestCoverage) ? '×' : ''}</dd>
-      <dt>Years to repay debt</dt><dd>${f(L.yearsToRepay, 1)}</dd>
-    </dl>
-    <p class="hint">Red below 1.5× coverage or over 8 years to repay; amber below 3× or over 5 years.</p>
-    <h3>Cycle <span class="chip ${C.flag === 'Normal' ? 'g' : 'a'}">${esc(C.flag)}</span></h3>
-    <dl class="mini">
-      <dt>Margin above target</dt><dd>${pct(C.marginAboveTarget)}</dd>
-      <dt>TTM jump over typical growth</dt><dd>${pct(C.ttmJump)}</dd>
-      <dt>Growth above typical</dt><dd>${pct(C.growthAboveTypical)}</dd>
-    </dl>
-    <p class="hint">Above normal flags a margin more than 3 points over target, a TTM jump over 5 points, or growth 3 points above the typical year.</p>`;
-}
-
-function renderLiq(r) {
-  const q = r.liquidation;
-  $('liq').innerHTML = `<table class="stack"><thead><tr><th>Asset</th><th>Book</th><th>Recovery</th><th>Recovered</th></tr></thead><tbody>
-    ${q.rows.map((x) => `<tr><td>${esc(x.label)}</td><td class="n">${mm(x.book)}</td><td class="n">${pct(x.rate, 0)}</td><td class="n">${mm(x.recovered)}</td></tr>`).join('')}
-    <tr><td>Wind-down costs</td><td></td><td class="n">${pct(N(S.a.windDown), 0)}</td><td class="n">−${mm(q.windDown)}</td></tr>
-    <tr><td>Liabilities</td><td></td><td></td><td class="n">−${mm(q.liabilities)}</td></tr>
-    <tr><td>Preferred & minority</td><td></td><td></td><td class="n">−${mm(q.preferredMinority)}</td></tr>
-    <tr><td><b>Liquidation value</b></td><td></td><td></td><td class="n"><b>${mm(q.value)}</b></td></tr></tbody></table>
-    <dl class="mini"><dt>Per share, USD</dt><dd>${usd(q.perAdr)}</dd><dt>Asset coverage of price</dt><dd>${isNum(q.assetCoverage) ? num(q.assetCoverage, 2) + '×' : '–'}</dd></dl>`;
+function renderSens(r) {
+  const s = r.sens;
+  if (!s.values.flat().some(isNum)) { $('sens').innerHTML = '<p class="empty">Appears once there is an intrinsic value.</p>'; return; }
+  const cls = (v, i, j) => [i === 2 && j === 2 ? 'c' : '', !isNum(v) || !r.price ? '' : v * (1 - r.mos) >= r.price ? 'buy' : v >= r.price ? 'ok' : 'dear'].join(' ');
+  $('sens').innerHTML = `<div class="scroll"><table class="sens"><thead><tr><th>Discount ↓ · Growth →</th>${s.growths.map((x) => `<th>${pct(x)}</th>`).join('')}</tr></thead>
+    <tbody>${s.rates.map((rate, i) => `<tr><th>${pct(rate, 2)}</th>${s.values[i].map((v, j) => `<td class="${cls(v, i, j)}">${usd0(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+    <p class="legend">${r.price ? `Green: price ${usd(r.price)} is below the buy-below price. Amber: below value but inside the margin of safety. Red: above value. ` : ''}Outlined: your inputs. Growth is for the first ${r.n} years.</p>`;
 }
 
 function renderProj(r) {
-  const rows = r.projection;
-  if (!rows.length) { $('proj').innerHTML = '<p class="empty">Appears once the model has a starting growth rate.</p>'; return; }
-  $('proj').innerHTML = `<table><thead><tr><th>Year</th><th>Growth</th><th>Revenue</th><th>Cost ratio</th><th>Growth capex</th><th>Interest</th><th>Owner earnings</th><th>Discount factor</th><th>Present value</th></tr></thead><tbody>
-    ${rows.map((x) => `<tr${x.inHorizon ? '' : ' style="opacity:.45"'}><td>${x.year}</td><td class="n">${pct(x.growth)}</td><td class="n">${mm(x.revenue)}</td><td class="n">${pct(x.costRatio)}</td><td class="n">${mm(x.growthCapex)}</td><td class="n">${mm(x.interest)}</td><td class="n">${mm(x.ownerEarnings)}</td><td class="n">${num(x.discountFactor, 3)}</td><td class="n">${mm(x.presentValue)}</td></tr>`).join('')}
-    </tbody></table>`;
+  if (!isNum(r.oe)) { $('proj').innerHTML = '<p class="empty">Appears once there are owner earnings.</p>'; return; }
+  $('proj').innerHTML = `<table><thead><tr><th>Year</th><th>Owner earnings</th><th>Discount factor</th><th>Present value</th></tr></thead><tbody>
+    ${r.rows.map((x) => `<tr><td>${x.year}</td><td class="n">${mm(x.oe)}</td><td class="n">${num(x.df, 3)}</td><td class="n">${mm(x.pv)}</td></tr>`).join('')}
+    <tr><td>After year ${r.n}, forever</td><td></td><td></td><td class="n">${mm(r.tv)}</td></tr></tbody></table>`;
 }
 
 // ---------- records ----------
-const pendingConfirm = {};
+const pending = {};
 function confirmClick(btn, key, label, fn) {
-  if (pendingConfirm[key]) { clearTimeout(pendingConfirm[key]); delete pendingConfirm[key]; fn(); return; }
+  if (pending[key]) { clearTimeout(pending[key]); delete pending[key]; fn(); return; }
   const old = btn.textContent; btn.textContent = label;
-  pendingConfirm[key] = setTimeout(() => { delete pendingConfirm[key]; btn.textContent = old; }, 3000);
+  pending[key] = setTimeout(() => { delete pending[key]; btn.textContent = old; }, 3000);
 }
-
 function renderRecords() {
   $('foot').textContent = `Valuation calculator v${VERSION} · Everything stays in this browser · ${store.records.length} saved`;
   const q = $('q').value.trim().toLowerCase();
   const list = store.records.filter((x) => !q || `${x.inputs?.name} ${x.inputs?.symbol}`.toLowerCase().includes(q));
-  if (!store.records.length) { $('recList').innerHTML = '<p class="empty">Nothing saved yet. Save to record keeps a dated copy of every input and the result, so you can see how a valuation changed.</p>'; return; }
+  if (!store.records.length) { $('recList').innerHTML = '<p class="empty">Nothing saved yet. Save to record keeps a dated copy of every input and the result.</p>'; return; }
   if (!list.length) { $('recList').innerHTML = '<p class="empty">No saved valuation matches.</p>'; return; }
-  const counts = {};
-  for (const x of store.records) { const k = String(x.inputs?.symbol || x.inputs?.name || '').toUpperCase(); counts[k] = (counts[k] || 0) + 1; }
   $('recList').innerHTML = `<table class="stack"><thead><tr><th>Company</th><th>Saved</th><th>Cost of $1</th><th>Bond yield</th><th>Intrinsic value</th><th>Price</th><th></th></tr></thead><tbody>
-    ${list.map((x) => { const s = x.summary || {}, k = String(x.inputs?.symbol || x.inputs?.name || '').toUpperCase(); return `<tr>
-      <td><b>${esc(x.inputs?.name || x.inputs?.symbol || 'Untitled')}</b> ${x.inputs?.name && x.inputs?.symbol ? `<span class="tag">${esc(x.inputs.symbol)}</span>` : ''}${counts[k] > 1 ? ` <span class="tag">· ${counts[k]} saves</span>` : ''}</td>
-      <td>${esc(when(x.savedAt))}</td><td class="n ${costTone(s.cost, N(x.inputs?.a?.mos))}">${isNum(s.cost) ? usd(s.cost) : '–'}</td>
-      <td class="n">${pct(isNum(s.yld) ? s.yld : bondYield(evaluate(normalize(x.inputs, defaults())), normalize(x.inputs, defaults())), 2)}</td><td class="n">${usd(s.fv)}</td><td class="n">${usd(s.price)}</td>
+    ${list.map((x) => { const s = x.summary || {}; return `<tr>
+      <td><b>${esc(x.inputs?.name || x.inputs?.symbol || 'Untitled')}</b> ${x.inputs?.name && x.inputs?.symbol ? `<span class="tag">${esc(x.inputs.symbol)}</span>` : ''}</td>
+      <td>${esc(when(x.savedAt))}</td>
+      <td class="n ${costTone(s.cost, N(x.inputs?.a?.mos))}">${isNum(s.cost) ? usd(s.cost) : '–'}</td>
+      <td class="n">${pct(s.yld, 2)}</td><td class="n">${usd(s.fv)}</td><td class="n">${usd(s.price)}</td>
       <td><button class="btn sm" data-open="${esc(x.id)}">Open</button> <button class="btn sm warn" data-del="${esc(x.id)}">Delete</button></td></tr>`; }).join('')}
     </tbody></table>`;
 }
-
-function replaceState(next) { undoStack.push(clone(S)); if (undoStack.length > 20) undoStack.shift(); $('undo').disabled = false; S = next; fillForm(); render(); saveDraft(); window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }
-
+function pushUndo() { undoStack.push(clone(S)); if (undoStack.length > 20) undoStack.shift(); $('undo').disabled = false; }
+function replaceState(next) { pushUndo(); S = next; fillForm(); render(); saveDraft(); window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }
 function saveRecord() {
   const r = evaluate(S);
-  const rec = { id: uid(), savedAt: new Date().toISOString(), inputs: clone({ ...S, sample: undefined }), summary: r.error ? {} : summaryOf(r, S) };
-  store.records.unshift(rec);
-  store.draft = S;
-  const ok = persist();
-  renderRecords(); render();
+  const inputs = clone(S); delete inputs.sample; delete inputs.converted;
+  const rec = { id: uid(), savedAt: new Date().toISOString(), inputs, summary: summaryOf(r) };
+  store.records.unshift(rec); S.converted = false; store.draft = S;
+  const ok = persist(); renderRecords(); render();
   toast(ok ? `Saved ${S.symbol || S.name || 'valuation'} · ${when(rec.savedAt)}` : 'Not saved in this browser: copy a backup');
 }
-
 let toastT;
 function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 2600); }
 
 document.addEventListener('click', (e) => {
-  const b = e.target.closest('button');
-  if (!b) return;
+  const b = e.target.closest('button'); if (!b) return;
   if (b.id === 'save' || b.dataset.act === 'save') saveRecord();
   else if (b.id === 'new') replaceState(blankState(defaults()));
   else if (b.id === 'undo') { if (undoStack.length) { S = undoStack.pop(); fillForm(); render(); saveDraft(); } $('undo').disabled = !undoStack.length; }
   else if (b.dataset.open) { const x = store.records.find((y) => y.id === b.dataset.open); if (x) { replaceState(normalize(x.inputs, defaults())); toast('Opened the save from ' + when(x.savedAt)); } }
   else if (b.dataset.del) confirmClick(b, 'del' + b.dataset.del, 'Confirm delete', () => { store.records = store.records.filter((y) => y.id !== b.dataset.del); persist(); renderRecords(); render(); toast('Deleted'); });
-  else if (b.id === 'roll') { undoStack.push(clone(S)); $('undo').disabled = false; S.history.annual = [...S.history.annual.slice(1), emptyCol()]; fillHist(); touched(); toast('Years shifted left; enter the newest year on the right'); }
-  else if (b.id === 'clearHist') { undoStack.push(clone(S)); $('undo').disabled = false; S.history = { annual: Array.from({ length: 6 }, () => emptyCol()), ttm: emptyCol('TTM') }; fillHist(); touched(); }
-  else if (b.id === 'setDefaults') { store.defaults = clone(S.a); persist(); toast('New valuations will start from these assumptions'); }
-  else if (b.id === 'useDefaults') { undoStack.push(clone(S)); $('undo').disabled = false; S.a = clone(defaults()); fillForm(); touched(); }
-  else if (b.id === 'exp') { $('box').value = backupText(); }
+  else if (b.id === 'exp') $('box').value = backupText();
   else if (b.id === 'copy') { const t = backupText(); $('box').value = t; navigator.clipboard.writeText(t).then(() => toast('Backup copied'), () => { $('box').select(); toast('Select the text in the box and copy it'); }); }
   else if (b.id === 'imp') importText($('box').value);
   else if (b.id === 'wipe') confirmClick(b, 'wipe', 'Click again to erase every save', () => { store.records = []; persist(); renderRecords(); render(); toast('All saved valuations erased'); });
 });
-
 const backupText = () => JSON.stringify({ app: 'evalcalc', schema: SCHEMA, exportedAt: new Date().toISOString(), defaults: store.defaults, records: store.records }, null, 1);
-
 function importText(text) {
   let data;
   try { data = JSON.parse(text); } catch (e) { toast('That is not valid JSON'); return; }
@@ -1096,13 +550,12 @@ function importText(text) {
   for (const it of items) {
     if (!it || typeof it !== 'object') continue;
     let rec;
-    if (it.inputs) rec = { id: it.id || uid(), savedAt: it.savedAt || new Date().toISOString(), inputs: normalize(it.inputs, defaults()), summary: it.summary };
-    else if (it.history || 'sharesMm' in it) { const s = normalize(it, defaults()); const r = evaluate(s); rec = { id: uid(), savedAt: new Date().toISOString(), inputs: s, summary: r.error ? {} : summaryOf(r, s) }; }
+    if (it.inputs) rec = { id: it.id || uid(), savedAt: it.savedAt || new Date().toISOString(), inputs: it.inputs, summary: it.summary || {} };
+    else if (it.oe || it.history) { const s = normalize(it, defaults()); rec = { id: uid(), savedAt: new Date().toISOString(), inputs: s, summary: summaryOf(evaluate(s)) }; }
     else continue;
     if (have.has(rec.id)) continue;
     have.add(rec.id); store.records.push(rec); added++; last = rec;
   }
-  if (data && data.app === 'evalcalc' && data.defaults && !store.defaults) store.defaults = data.defaults;
   store.records.sort((a, b) => String(b.savedAt).localeCompare(String(a.savedAt)));
   persist(); renderRecords();
   if (added === 1 && last) replaceState(normalize(last.inputs, defaults()));
@@ -1110,9 +563,7 @@ function importText(text) {
 }
 $('file').addEventListener('change', (e) => { const f = e.target.files[0]; if (!f) return; f.text().then((t) => { $('box').value = t; importText(t); }); e.target.value = ''; });
 
-fillForm();
-render();
-renderRecords();
+fillForm(); render(); renderRecords();
 }
 </script>
 </body>
