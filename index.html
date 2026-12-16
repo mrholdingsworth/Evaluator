@@ -156,14 +156,13 @@ footer{color:var(--mute);font-size:13px;margin-top:24px}
 
   <section class="card">
     <h2>Assumptions</h2>
-    <h3>Discount rate</h3>
     <div class="fields" id="fDiscount"></div>
-    <h3>Tier add-ons over the base rate</h3>
-    <div class="fields" id="fAddons"></div>
-    <h3>Growth and safety</h3>
-    <div class="fields" id="fGrowth"></div>
     <h3>Overrides <span class="tag">leave empty to use the history; the grey figure is what the history gives</span></h3>
     <div class="fields" id="fOverrides"></div>
+    <details style="margin-top:16px">
+      <summary class="tag" style="cursor:pointer">Model settings: fade years, horizon and growth cap (5, 50, 20% unless changed)</summary>
+      <div class="fields" id="fGrowth" style="margin-top:12px"></div>
+    </details>
     <div class="tools">
       <button class="btn sm" id="setDefaults">Make these my defaults</button>
       <button class="btn sm" id="useDefaults">Reset to my defaults</button>
@@ -620,11 +619,11 @@ function currentPrice(listing, prices) {
 }
 
 
-const KEY = 'evalcalc.v1', SCHEMA = 1, VERSION = '1.1';
+const KEY = 'evalcalc.v1', SCHEMA = 1, VERSION = '1.2';
 const TIERS = ['S', 'A', 'B', 'C', 'Unrated'];
 const HL = { revenue: 'Revenue', opex: 'Operating expenses', da: 'Depreciation & amortization', capex: 'Capital expenditures', interest: 'Interest expense', pretax: 'Pre-tax income', tax: 'Income tax', unusual: 'Unusual items' };
-const DEFAULT_A = { yield30: 0.05243, premium: 0, addons: { S: 0.01, A: 0.025, B: 0.04, C: 0.06, Unrated: 0.04 }, rateOverride: null, inflation: 0.0209, fade: 5, horizon: 50, growthCap: 0.2, mos: 0.3, recovery: { cash: 1, receivables: 0.8, inventory: 0.5, ppe: 0.35, otherTangible: 0.25, intangibles: 0 }, windDown: 0.1 };
-const SAMPLE = {"name":"Microsoft","symbol":"MSFT","tier":"","price":422.28,"sharesMm":7426.19,"adrRatio":null,"statementCurrency":"USD","valuationDate":"2026-12-10","dataAsOf":"2026-09-30","history":{"annual":[{"period":"FY2021","revenue":168088,"opex":94640,"da":11686,"capex":20622,"interest":2346,"pretax":71102,"tax":9831,"unusual":-1401},{"period":"FY2022","revenue":198270,"opex":112491,"da":14460,"capex":23886,"interest":2063,"pretax":83716,"tax":10978,"unusual":-302},{"period":"FY2023","revenue":211915,"opex":120636,"da":13861,"capex":28107,"interest":1968,"pretax":89311,"tax":16950,"unusual":1438},{"period":"FY2024","revenue":245122,"opex":134400,"da":20958,"capex":44477,"interest":2935,"pretax":107787,"tax":19651,"unusual":1868},{"period":"FY2025","revenue":281724,"opex":155712,"da":29433,"capex":64551,"interest":2385,"pretax":123627,"tax":21795,"unusual":5163},{"period":"FY2026","revenue":331839,"opex":162854,"da":38534,"capex":115948,"interest":3051,"pretax":165934,"tax":32185,"unusual":-10447}],"ttm":{"period":"TTM","revenue":346445,"opex":165636,"da":42131,"capex":135921,"interest":3223,"pretax":177586,"tax":34955,"unusual":-14217}},"overrides":{"revenueGrowth":null,"cashCostRatio":null,"upkeepCapex":null,"unusual":null,"taxRate":null},"debt":133931,"operatingLeases":27477,"borrowingRate":0.0567,"deposits":0,"liquidation":{"cash":64509,"receivables":62084,"inventory":1835,"ppe":377022,"otherTangible":136556,"intangibles":137397,"liabilities":308894,"preferredMinority":0},"notes":"Sample. Fiscal years end in June. Figures in USD millions from the 10-K filings and the September 2026 10-Q."};
+const DEFAULT_A = { yield30: 0.05243, rateOverride: null, inflation: 0.0209, fade: 5, horizon: 50, growthCap: 0.2, mos: 0.3, recovery: { cash: 1, receivables: 0.8, inventory: 0.5, ppe: 0.35, otherTangible: 0.25, intangibles: 0 }, windDown: 0.1 };
+const SAMPLE = {"name":"Microsoft","symbol":"MSFT","price":422.28,"sharesMm":7426.19,"adrRatio":null,"statementCurrency":"USD","valuationDate":"2026-12-10","dataAsOf":"2026-09-30","history":{"annual":[{"period":"FY2021","revenue":168088,"opex":94640,"da":11686,"capex":20622,"interest":2346,"pretax":71102,"tax":9831,"unusual":-1401},{"period":"FY2022","revenue":198270,"opex":112491,"da":14460,"capex":23886,"interest":2063,"pretax":83716,"tax":10978,"unusual":-302},{"period":"FY2023","revenue":211915,"opex":120636,"da":13861,"capex":28107,"interest":1968,"pretax":89311,"tax":16950,"unusual":1438},{"period":"FY2024","revenue":245122,"opex":134400,"da":20958,"capex":44477,"interest":2935,"pretax":107787,"tax":19651,"unusual":1868},{"period":"FY2025","revenue":281724,"opex":155712,"da":29433,"capex":64551,"interest":2385,"pretax":123627,"tax":21795,"unusual":5163},{"period":"FY2026","revenue":331839,"opex":162854,"da":38534,"capex":115948,"interest":3051,"pretax":165934,"tax":32185,"unusual":-10447}],"ttm":{"period":"TTM","revenue":346445,"opex":165636,"da":42131,"capex":135921,"interest":3223,"pretax":177586,"tax":34955,"unusual":-14217}},"overrides":{"revenueGrowth":null,"cashCostRatio":null,"upkeepCapex":null,"unusual":null,"taxRate":null},"debt":133931,"operatingLeases":27477,"borrowingRate":0.0567,"deposits":0,"liquidation":{"cash":64509,"receivables":62084,"inventory":1835,"ppe":377022,"otherTangible":136556,"intangibles":137397,"liabilities":308894,"preferredMinority":0},"notes":"Sample. Fiscal years end in June. Figures in USD millions from the 10-K filings and the September 2026 10-Q."};
 
 const $ = (id) => document.getElementById(id);
 const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -654,7 +653,7 @@ function parseNum(s) {
 // ---------- state ----------
 function blankState(a) {
   return {
-    id: uid(), name: '', symbol: '', tier: '', price: null, sharesMm: null, adrRatio: null,
+    id: uid(), name: '', symbol: '', price: null, sharesMm: null, adrRatio: null,
     statementCurrency: 'USD', fxRate: null, valuationDate: today(), dataAsOf: null,
     history: { annual: Array.from({ length: 6 }, () => emptyCol()), ttm: emptyCol('TTM') },
     overrides: { revenueGrowth: null, cashCostRatio: null, upkeepCapex: null, unusual: null, taxRate: null },
@@ -667,7 +666,7 @@ function blankState(a) {
 // Accepts a saved valuation, or a company file from the Evaluator repository
 function normalize(c, a) {
   const s = blankState(a);
-  for (const k of ['name', 'symbol', 'tier', 'price', 'sharesMm', 'adrRatio', 'statementCurrency', 'fxRate', 'valuationDate', 'dataAsOf', 'debt', 'operatingLeases', 'borrowingRate', 'deposits']) if (c[k] !== undefined) s[k] = c[k];
+  for (const k of ['name', 'symbol', 'price', 'sharesMm', 'adrRatio', 'statementCurrency', 'fxRate', 'valuationDate', 'dataAsOf', 'debt', 'operatingLeases', 'borrowingRate', 'deposits']) if (c[k] !== undefined) s[k] = c[k];
   if (c.id) s.id = c.id;
   if (typeof c.notes === 'string') s.notes = c.notes;
   if (c.sample) s.sample = true;
@@ -678,7 +677,7 @@ function normalize(c, a) {
   while (ann.length < 6) ann.unshift(emptyCol());
   s.history = { annual: ann, ttm: fix(c.history?.ttm, 'TTM') };
   if (c.a) { const d = clone(a || DEFAULT_A); s.a = { ...d, ...c.a, addons: { ...d.addons, ...(c.a.addons || {}) }, recovery: { ...d.recovery, ...(c.a.recovery || {}) } }; }
-  if (s.tier === null) s.tier = '';
+  delete s.tier; delete s.a.premium; delete s.a.addons;
   return s;
 }
 
@@ -687,11 +686,11 @@ function evaluate(s) {
   const a = s.a;
   const hor = isNum(a.horizon) ? Math.max(1, Math.min(50, Math.round(a.horizon))) : 50;
   const tiers = {};
-  for (const k of TIERS) tiers[k] = { horizon: hor, addon: N(a.addons[k]) };
+  for (const k of TIERS) tiers[k] = { horizon: hor, addon: 0 };
   const rec = {};
   for (const k of Object.keys(DEFAULT_A.recovery)) rec[k] = N(a.recovery[k]);
   const settings = {
-    discount: { treasury30y: N(a.yield30), yieldOverride: null, generalPremium: N(a.premium) },
+    discount: { treasury30y: N(a.yield30), yieldOverride: null, generalPremium: 0 },
     growth: { inflationOverride: isNum(a.inflation) ? a.inflation : null, inflationMarket: null, fadeYears: isNum(a.fade) && a.fade >= 1 ? Math.round(a.fade) : 5, scenarioSpread: 0, growthCap: isNum(a.growthCap) ? a.growthCap : 0.2, marginOfSafety: N(a.mos), smoothedWeight: 1 },
     tiers, liquidation: { recovery: rec, windDown: N(a.windDown) },
   };
@@ -699,7 +698,7 @@ function evaluate(s) {
   const fx = isNum(s.fxRate) ? s.fxRate : (cur === 'USD' ? 1 : null);
   const company = { symbol: s.symbol, statementCurrency: cur, sharesMm: s.sharesMm, adrRatio: s.adrRatio, dataAsOf: s.dataAsOf || null, history: s.history, overrides: s.overrides, debt: s.debt, operatingLeases: s.operatingLeases, borrowingRate: s.borrowingRate, deposits: s.deposits, liquidation: s.liquidation };
   let r;
-  try { r = valueCompany(company, { tier: s.tier || null }, isNum(s.price) ? s.price : null, settings, { rates: {} }, { today: today(), fxRate: fx === null ? undefined : fx, discountRate: a.rateOverride }); }
+  try { r = valueCompany(company, { tier: null }, isNum(s.price) ? s.price : null, settings, { rates: {} }, { today: today(), fxRate: fx === null ? undefined : fx, discountRate: a.rateOverride }); }
   catch (e) { return { error: e.message }; }
   r.cur = cur; r.fx = fx; r.mos = N(a.mos);
   const warn = [];
@@ -757,10 +756,9 @@ addEventListener('pagehide', () => { clearTimeout(draftT); store.draft = S; pers
 
 // ---------- inputs ----------
 const FIELDS = {
-  fCompany: [['name', 'Company', 'text'], ['symbol', 'Ticker', 'text'], ['tier', 'Tier', 'tier'], ['price', 'Price per share or ADR, USD', 'num'], ['sharesMm', 'Shares outstanding, millions', 'num', 'All classes, same report as the balance sheet'], ['adrRatio', 'Shares per ADR', 'num', 'Empty means 1'], ['statementCurrency', 'Statement currency', 'text'], ['fxRate', 'US dollars per unit', 'num', 'Empty means 1 for USD'], ['dataAsOf', 'Latest report period end', 'date'], ['valuationDate', 'Valuation date', 'date']],
-  fDiscount: [['a.yield30', '30-year Treasury yield', 'pct'], ['a.premium', 'General premium', 'pct'], ['a.rateOverride', 'Discount rate override', 'pct', 'Empty: yield + premium + tier add-on']],
-  fAddons: TIERS.map((t) => ['a.addons.' + t, t === 'Unrated' ? 'Unrated' : 'Tier ' + t, 'pct']),
-  fGrowth: [['a.inflation', 'Inflation, long-run growth', 'pct', 'Growth fades to this'], ['a.fade', 'Fade years', 'num'], ['a.horizon', 'Horizon, years', 'num', 'Up to 50'], ['a.growthCap', 'Growth cap', 'pct'], ['a.mos', 'Margin of safety', 'pct']],
+  fCompany: [['name', 'Company', 'text'], ['symbol', 'Ticker', 'text'], ['price', 'Price per share or ADR, USD', 'num'], ['sharesMm', 'Shares outstanding, millions', 'num', 'All classes, same report as the balance sheet'], ['adrRatio', 'Shares per ADR', 'num', 'Empty means 1'], ['statementCurrency', 'Statement currency', 'text'], ['fxRate', 'US dollars per unit', 'num', 'Empty means 1 for USD'], ['dataAsOf', 'Latest report period end', 'date'], ['valuationDate', 'Valuation date', 'date']],
+  fDiscount: [['a.yield30', '30-year Treasury yield', 'pct', 'The discount rate'], ['a.rateOverride', 'Discount rate override', 'pct', 'Optional floor; empty uses the yield'], ['a.inflation', 'Inflation, long-run growth', 'pct', 'Growth fades to this'], ['a.mos', 'Margin of safety', 'pct']],
+  fGrowth: [['a.fade', 'Fade years', 'num'], ['a.horizon', 'Horizon, years', 'num', 'Up to 50'], ['a.growthCap', 'Growth cap', 'pct']],
   fOverrides: [['overrides.revenueGrowth', 'Starting revenue growth', 'pct'], ['overrides.cashCostRatio', 'Target cash cost ratio', 'pct'], ['overrides.upkeepCapex', 'Upkeep capex, % of revenue', 'pct'], ['overrides.unusual', 'Unusual items, % of revenue', 'pct'], ['overrides.taxRate', 'Tax rate', 'pct']],
   fDebt: [['debt', 'Total debt incl. leases', 'num'], ['operatingLeases', 'Of which operating leases', 'num', 'Excluded from interest'], ['borrowingRate', 'Borrowing rate', 'pct', 'Bond yield, or Treasury + spread'], ['deposits', 'Customer deposits', 'num', 'Banks only; 0 otherwise']],
   fBs: [['liquidation.cash', 'Cash & short-term investments'], ['liquidation.receivables', 'Receivables'], ['liquidation.inventory', 'Inventory'], ['liquidation.ppe', 'Property, plant & equipment'], ['liquidation.otherTangible', 'Other tangible assets'], ['liquidation.intangibles', 'Goodwill & intangibles'], ['liquidation.liabilities', 'Total liabilities'], ['liquidation.preferredMinority', 'Preferred & minority interests']].map((x) => [...x, 'num']),
@@ -866,7 +864,7 @@ function render() {
   const ph = { 'overrides.revenueGrowth': null, 'overrides.cashCostRatio': rt.cashCostRatio.pattern === 'Structural' ? rt.cashCostRatio.today : rt.cashCostRatio.historical, 'overrides.upkeepCapex': (rt.capex.historical === null || rt.capex.da === null) ? rt.capex.historical : Math.min(rt.capex.historical, rt.capex.da), 'overrides.unusual': rt.unusual.historical, 'overrides.taxRate': rt.taxRate.historical };
   const cap = isNum(S.a.growthCap) ? S.a.growthCap : 0.2;
   if (isNum(rt.revenueGrowth.historical)) ph['overrides.revenueGrowth'] = Math.max(-cap, Math.min(cap, rt.revenueGrowth.historical));
-  const base = N(S.a.yield30) + N(S.a.premium) + N(S.a.addons[S.tier || 'Unrated']);
+  const base = N(S.a.yield30);
   ph['a.rateOverride'] = base;
   for (const [p, v] of Object.entries(ph)) { const el = $(fid(p)); if (el) el.placeholder = isNum(v) ? String(+(v * 100).toFixed(2)) : ' '; }
 
