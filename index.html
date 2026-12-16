@@ -162,7 +162,7 @@ footer{color:var(--mute);font-size:13px;margin-top:24px}
     <h2>Owner earnings <small class="tag">up to five years, oldest first, statement currency, millions</small></h2>
     <div class="scroll"><table class="hist" id="oeGrid"></table></div>
     <div class="eq" id="oeSum"></div>
-    <p class="hint">Buffett, 1986: reported earnings, plus depreciation, amortization and other non-cash charges, less the capital spending the business needs just to keep its position and volume, less any extra working capital it needs. The average of the years you enter is the starting figure, so one odd year doesn't swing the value. You can paste a block from a spreadsheet.</p>
+    <p class="hint">Buffett, 1986: reported earnings, plus depreciation, amortization and other non-cash charges, less the capital spending the business needs just to keep its position and volume, less any extra working capital it needs. Take out one-time gains and add back one-time charges, after tax. Don't add back stock-based pay: Buffett treats it as a real cost. Maintenance capex is your estimate; setting it equal to D&amp;A flatters a company whose total capex runs far above D&amp;A, so total capex sits below for reference and doesn't enter the sum. The average of the years you enter is the starting figure, so one odd year doesn't swing the value. You can paste a block from a spreadsheet.</p>
   </section>
 
   <section class="card">
@@ -218,9 +218,9 @@ footer{color:var(--mute);font-size:13px;margin-top:24px}
 
 <script>
 {
-const KEY = 'evalcalc.v1', SCHEMA = 2, VERSION = '2.1';
-const DEFAULT_A = { yield30: 0.05243, rateOverride: null, inflation: 0.0209, mos: 0.3 };
-const SAMPLE = {"name":"Microsoft","symbol":"MSFT","price":422.28,"sharesMm":7426.19,"statementCurrency":"USD","dataAsOf":"2026-06-30","valuationDate":"2026-12-16","years":[{"period":"FY2022","netIncome":72738,"da":14460,"maintCapex":14460,"workingCapital":null},{"period":"FY2023","netIncome":72361,"da":13861,"maintCapex":13861,"workingCapital":null},{"period":"FY2024","netIncome":88136,"da":20958,"maintCapex":20958,"workingCapital":null},{"period":"FY2025","netIncome":101832,"da":29433,"maintCapex":29433,"workingCapital":null},{"period":"FY2026","netIncome":133749,"da":38534,"maintCapex":38534,"workingCapital":null}],"growth":0.1,"growthYears":10,"cash":64509,"debt":133931,"notes":"Sample. Fiscal years to June, net income taken as pre-tax income less tax. Maintenance capex assumed equal to D&A, since most capex is growth spending. 10% growth is illustrative."};
+const KEY = 'evalcalc.v1', SCHEMA = 2, VERSION = '2.2';
+const DEFAULT_A = { yield30: 0.05243, rateOverride: null, inflation: 0.0209, mos: 0.3, hurdle: 0.10 };
+const SAMPLE = {"name":"Microsoft","symbol":"MSFT","price":422.28,"sharesMm":7426.19,"statementCurrency":"USD","dataAsOf":"2026-06-30","valuationDate":"2026-12-16","years":[{"period":"FY2022","netIncome":72738,"oneTime":-245,"da":14460,"maintCapex":14460,"workingCapital":null,"totalCapex":23886},{"period":"FY2023","netIncome":72361,"oneTime":1165,"da":13861,"maintCapex":13861,"workingCapital":null,"totalCapex":28107},{"period":"FY2024","netIncome":88136,"oneTime":1513,"da":20958,"maintCapex":20958,"workingCapital":null,"totalCapex":44477},{"period":"FY2025","netIncome":101832,"oneTime":4182,"da":29433,"maintCapex":29433,"workingCapital":null,"totalCapex":64551},{"period":"FY2026","netIncome":133749,"oneTime":-8462,"da":38534,"maintCapex":38534,"workingCapital":null,"totalCapex":115948}],"growth":0.1,"growthYears":10,"cash":64509,"debt":133931,"notes":"Sample. Fiscal years to June, net income taken as pre-tax income less tax. One-time items are the unusual items in operating expenses, after tax at about 19% (FY2026 includes a gain of about 10.4bn before tax). Maintenance capex assumed equal to D&A, since most capex is growth spending. 10% growth is illustrative."};
 
 const $ = (id) => document.getElementById(id);
 const isNum = (x) => typeof x === 'number' && Number.isFinite(x);
@@ -249,22 +249,22 @@ function parseNum(s) {
 }
 
 // ---------- state ----------
-const OE_ROWS = [['netIncome', 'Net income'], ['da', 'Plus D&A and non-cash charges'], ['maintCapex', 'Less maintenance capex'], ['workingCapital', 'Less extra working capital']];
-const emptyYear = (p = '') => ({ period: p, netIncome: null, da: null, maintCapex: null, workingCapital: null });
-const yearOE = (y) => isNum(y.netIncome) ? y.netIncome + N(y.da) - N(y.maintCapex) - N(y.workingCapital) : null;
+const OE_ROWS = [['netIncome', 'Net income'], ['oneTime', 'One-time items, after tax (gains −, charges +)'], ['da', 'Plus D&A and non-cash charges (not stock pay)'], ['maintCapex', 'Less maintenance capex (estimate)'], ['workingCapital', 'Less extra working capital'], ['totalCapex', 'Total capex, for reference']];
+const emptyYear = (p = '') => ({ period: p, netIncome: null, oneTime: null, da: null, maintCapex: null, workingCapital: null, totalCapex: null });
+const yearOE = (y) => isNum(y.netIncome) ? y.netIncome + N(y.oneTime) + N(y.da) - N(y.maintCapex) - N(y.workingCapital) : null;
 function blankState(a) {
   return {
     id: uid(), name: '', symbol: '', price: null, sharesMm: null, adrRatio: null, statementCurrency: 'USD', fxRate: null,
     valuationDate: today(), dataAsOf: null,
     years: Array.from({ length: 5 }, () => emptyYear()),
-    growth: null, growthYears: 10, cash: null, debt: null, notes: '', a: clone(a || DEFAULT_A),
+    start: 'average', growth: null, growthYears: 10, cash: null, debt: null, notes: '', a: clone(a || DEFAULT_A),
   };
 }
 
 // Old saves (six-year history model) become owner-earnings inputs from their latest year
 function fromHistory(c) {
   const ann = (c.history?.annual || []).filter(Boolean);
-  const years = ann.slice(-5).map((y) => ({ period: y.period || '', netIncome: isNum(y.pretax) ? y.pretax - N(y.tax) : null, da: y.da ?? null, maintCapex: isNum(y.capex) && isNum(y.da) ? Math.min(y.capex, y.da) : (y.capex ?? null), workingCapital: null }));
+  const years = ann.slice(-5).map((y) => ({ period: y.period || '', netIncome: isNum(y.pretax) ? y.pretax - N(y.tax) : null, da: y.da ?? null, maintCapex: isNum(y.capex) && isNum(y.da) ? Math.min(y.capex, y.da) : (y.capex ?? null), workingCapital: null, oneTime: null, totalCapex: y.capex ?? null }));
   while (years.length < 5) years.unshift(emptyYear());
   let g = isNum(c.overrides?.revenueGrowth) ? c.overrides.revenueGrowth : null;
   const rev = ann.map((x) => x.revenue);
@@ -277,7 +277,7 @@ function fromHistory(c) {
 
 function normalize(c, a) {
   const s = blankState(a);
-  for (const k of ['id', 'name', 'symbol', 'price', 'sharesMm', 'adrRatio', 'statementCurrency', 'fxRate', 'valuationDate', 'dataAsOf', 'growth', 'growthYears', 'cash', 'debt']) if (c[k] !== undefined && c[k] !== '') s[k] = c[k];
+  for (const k of ['start', 'id', 'name', 'symbol', 'price', 'sharesMm', 'adrRatio', 'statementCurrency', 'fxRate', 'valuationDate', 'dataAsOf', 'growth', 'growthYears', 'cash', 'debt']) if (c[k] !== undefined && c[k] !== '') s[k] = c[k];
   if (typeof c.notes === 'string') s.notes = c.notes;
   if (c.sample) s.sample = true;
   if (Array.isArray(c.years)) { const ys = c.years.slice(-5).map((y) => ({ ...emptyYear(), ...y })); while (ys.length < 5) ys.unshift(emptyYear()); s.years = ys; }
@@ -311,7 +311,9 @@ function evaluate(s) {
   const cur = String(s.statementCurrency || 'USD').trim().toUpperCase() || 'USD';
   const fx = isNum(s.fxRate) ? s.fxRate : (cur === 'USD' ? 1 : null);
   const conv = fx === null ? null : (N(s.adrRatio) === 0 ? 1 : s.adrRatio) * fx;
-  const oe = used.length ? used.reduce((x, y) => x + y, 0) / used.length : null;
+  const avg = used.length ? used.reduce((x, y) => x + y, 0) / used.length : null;
+  const latest = used.length ? used[used.length - 1] : null;
+  const oe = s.start === 'latest' ? latest : avg;
   const rate = isNum(a.rateOverride) ? a.rateOverride : N(a.yield30);
   const gT = N(a.inflation), g1 = isNum(s.growth) ? s.growth : gT, n = Math.max(0, Math.min(50, Math.round(N(s.growthYears))));
   const sh = s.sharesMm, price = isNum(s.price) && s.price > 0 ? s.price : null;
@@ -340,6 +342,7 @@ function evaluate(s) {
   let age = null;
   if (s.dataAsOf) { const t = new Date(today() + 'T00:00:00Z'), d = new Date(s.dataAsOf + 'T00:00:00Z'); if (!isNaN(d)) age = Math.round((Math.floor((t - d) / 86400000) / 30.44) * 10) / 10; }
   return {
+    hurdle: isNum(a.hurdle) ? a.hurdle : null, tvShare: isNum(tv) && isNum(eq) && eq > 0 ? tv / eq : null, tvMultiple: rate > gT ? 1 / (rate - gT) : null, avg, latest,
     cur, conv, oe, per, nYears: used.length, rate, gT, g1, n, price, ps, warn, rows, tv, sens, age, lev, yearsToRepay, mos: N(a.mos), treasury: N(a.yield30),
     iv, eq, bondYield, implied,
     buy: isNum(iv) ? iv * (1 - N(a.mos)) : null,
@@ -378,18 +381,18 @@ addEventListener('pagehide', () => { clearTimeout(draftT); store.draft = S; pers
 const FIELDS = {
   fCompany: [['name', 'Company', 'text'], ['symbol', 'Ticker', 'text'], ['price', 'Price per share, USD', 'num'], ['sharesMm', 'Shares outstanding, millions', 'num'], ['dataAsOf', 'Figures as of', 'date'], ['valuationDate', 'Valuation date', 'date']],
   fForeign: [['statementCurrency', 'Statement currency', 'text'], ['fxRate', 'US dollars per unit', 'num', 'Empty means 1 for USD'], ['adrRatio', 'Shares per ADR', 'num', 'Empty means 1']],
-  fGrowth: [['growth', 'Owner-earnings growth', 'pct', 'For the first stretch of years'], ['growthYears', 'Years of that growth', 'num', 'Then growth at inflation forever'], ['a.inflation', 'Long-run growth (inflation)', 'pct'], ['a.yield30', '30-year Treasury yield', 'pct', 'The discount rate'], ['a.rateOverride', 'Discount rate override', 'pct', 'Optional; empty uses the yield'], ['a.mos', 'Margin of safety', 'pct', 'Sets the buy-below price']],
+  fGrowth: [['growth', 'Owner-earnings growth', 'pct', 'For the first stretch of years'], ['growthYears', 'Years of that growth', 'num', 'Then growth at inflation forever'], ['a.inflation', 'Long-run growth (inflation)', 'pct'], ['a.yield30', '30-year Treasury yield', 'pct', 'The discount rate'], ['a.rateOverride', 'Discount rate override', 'pct', 'Optional; empty uses the yield'], ['a.mos', 'Margin of safety', 'pct', 'Sets the buy-below price'], ['a.hurdle', 'Minimum return', 'pct', 'Bond yield must clear this'], ['start', 'Start from', 'sel', 'Average lags a growing company']],
   fBs: [['cash', 'Cash and investments', 'num', 'Added to the value'], ['debt', 'Total debt', 'num', 'For the after-debt value and leverage']],
 };
 const getP = (o, p) => p.split('.').reduce((x, k) => (x == null ? undefined : x[k]), o);
 const setP = (o, p, v) => { const ks = p.split('.'); const last = ks.pop(); ks.reduce((x, k) => (x[k] ??= {}), o)[last] = v; };
 const fid = (p) => 'f-' + p.replace(/\./g, '-');
 for (const [box, list] of Object.entries(FIELDS)) {
-  $(box).innerHTML = list.map(([p, label, t, hint]) => `<label class="f" for="${fid(p)}"><span>${esc(label)}</span><span class="in${t === 'pct' ? ' pc' : ''}"><input id="${fid(p)}" data-k="${p}" data-t="${t}" ${t === 'text' ? 'type="text" autocomplete="off"' : t === 'date' ? 'type="date"' : 'type="text" inputmode="decimal" autocomplete="off"'} placeholder=" "${p === 'a.rateOverride' ? ' class="ov"' : ''}></span><small>${hint ? esc(hint) : ''}</small></label>`).join('');
+  $(box).innerHTML = list.map(([p, label, t, hint]) => `<label class="f" for="${fid(p)}"><span>${esc(label)}</span><span class="in${t === 'pct' ? ' pc' : ''}">${t === 'sel' ? `<select id="${fid(p)}" data-k="${p}" data-t="sel"><option value="average">Average of the years</option><option value="latest">Latest year</option></select></span><small>${esc(hint)}</small></label>` : `<input id="${fid(p)}" data-k="${p}" data-t="${t}" ${t === 'text' ? 'type="text" autocomplete="off"' : t === 'date' ? 'type="date"' : 'type="text" inputmode="decimal" autocomplete="off"'} placeholder=" "${p === 'a.rateOverride' ? ' class="ov"' : ''}></span><small>${hint ? esc(hint) : ''}</small></label>`}`).join('');
 }
+const oeRow = `<tr><td><b>Owner earnings</b></td>${[0, 1, 2, 3, 4].map((c) => `<td class="n" id="oe-${c}" style="text-align:right;padding-right:10px"></td>`).join('')}</tr>`;
 $('oeGrid').innerHTML = `<tr class="per"><td>Year</td>${[0, 1, 2, 3, 4].map((c) => `<td><input data-y="-1,${c}" aria-label="Year ${c + 1} label" placeholder="Year ${c + 1}"></td>`).join('')}</tr>`
-  + OE_ROWS.map(([k, l], r) => `<tr><td>${esc(l)}</td>${[0, 1, 2, 3, 4].map((c) => `<td><input data-y="${r},${c}" inputmode="decimal" autocomplete="off" aria-label="${esc(l)} year ${c + 1}"></td>`).join('')}</tr>`).join('')
-  + `<tr><td><b>Owner earnings</b></td>${[0, 1, 2, 3, 4].map((c) => `<td class="n" id="oe-${c}" style="text-align:right;padding-right:10px"></td>`).join('')}</tr>`;
+  + OE_ROWS.map(([k, l], r) => `${k === 'totalCapex' ? oeRow : ''}<tr${k === 'totalCapex' ? ' style="opacity:.7"' : ''}><td>${esc(l)}</td>${[0, 1, 2, 3, 4].map((c) => `<td><input data-y="${r},${c}" inputmode="decimal" autocomplete="off" aria-label="${esc(l)} year ${c + 1}"></td>`).join('')}</tr>`).join('');
 function fillYears() {
   document.querySelectorAll('[data-y]').forEach((el) => {
     const [r, c] = el.dataset.y.split(',').map(Number), y = S.years[c];
@@ -430,6 +433,7 @@ document.addEventListener('input', (e) => {
   if (el.dataset.k) {
     const t = el.dataset.t; let v;
     if (t === 'pct' || t === 'num') { const n = parseNum(el.value); el.classList.toggle('bad', Number.isNaN(n)); v = Number.isNaN(n) ? null : (n !== null && t === 'pct' ? n / 100 : n); }
+    else if (t === 'sel') v = el.value;
     else v = el.value.trim() === '' ? (t === 'date' ? null : '') : el.value;
     setP(S, el.dataset.k, v); touched();
   } else if (el.dataset.y) {
@@ -449,10 +453,12 @@ function render() {
   $('f-a-rateOverride').placeholder = String(+(N(S.a.yield30) * 100).toFixed(2));
   $('f-growth').placeholder = String(+(r.gT * 100).toFixed(2));
   r.per.forEach((v, c) => { $('oe-' + c).textContent = mm(v); });
-  $('oeSum').innerHTML = `<span>Average owner earnings${r.nYears > 1 ? `, ${r.nYears} years` : ''}</span><b>${mm(r.oe)}</b><span>${isNum(r.ps(r.oe)) ? usd(r.ps(r.oe)) + ' per share' : ''}${isNum(r.oeYield) ? ' · ' + pct(r.oeYield, 2) + ' of the price' : ''}</span>`;
+  $('oeSum').innerHTML = `<span>${S.start === 'latest' ? 'Latest year\'s owner earnings' : `Average owner earnings${r.nYears > 1 ? `, ${r.nYears} years` : ''}`}</span><b>${mm(r.oe)}</b><span>${isNum(r.ps(r.oe)) ? usd(r.ps(r.oe)) + ' per share' : ''}${isNum(r.oeYield) ? ' · ' + pct(r.oeYield, 2) + ' of the price' : ''}</span>`;
 
   const tone = costTone(r.cost, r.mos);
   const spread = isNum(r.bondYield) ? r.bondYield - r.treasury : null;
+  const over = isNum(r.bondYield) && isNum(r.hurdle) ? r.bondYield - r.hurdle : null;
+  const pts = (v) => `${v >= 0 ? '+' : '−'}${Math.abs(v * 100).toFixed(1)}`;
   const chips = [];
   if (isNum(r.iv)) {
     chips.push(`<span class="chip ${r.lev === 'Red' ? 'r' : r.lev === 'Amber' ? 'a' : 'g'}">Leverage ${r.lev.toLowerCase()}</span>`);
@@ -464,7 +470,7 @@ function render() {
     <h2>${esc(S.name || S.symbol || 'Untitled')}${S.symbol && S.name ? ` <span class="tag">${esc(S.symbol)}</span>` : ''}</h2>
     <div class="kpis">
       <div class="kpi"><span>Cost of $1</span><b class="${tone}">${isNum(r.cost) ? usd(r.cost) : '–'}</b><small>Price ÷ value</small></div>
-      <div class="kpi"><span>Bond yield</span><b class="${isNum(spread) ? (spread >= 0 ? 'g' : 'r') : ''}">${pct(r.bondYield, 2)}</b><small>Treasury ${pct(r.treasury, 2)}${isNum(spread) ? `<br>${spread >= 0 ? '+' : '−'}${Math.abs(spread * 100).toFixed(2)} pts` : ''}</small></div>
+      <div class="kpi"><span>Bond yield</span><b class="${isNum(over) ? (over >= 0 ? 'g' : isNum(spread) && spread >= 0 ? 'a' : 'r') : ''}">${pct(r.bondYield, 2)}</b><small>${isNum(spread) ? `${pts(spread)} vs Treasury` : `Treasury ${pct(r.treasury, 2)}`}${isNum(r.hurdle) ? `<br>${isNum(over) ? `${pts(over)} vs ` : ''}${pct(r.hurdle, 0)} floor` : ''}</small></div>
       <div class="kpi"><span>Intrinsic value</span><b class="b">${usd0(r.iv)}</b><small>Per share, no margin of safety</small></div>
     </div>
     ${gauge(r.price, r.iv, r.buy)}
@@ -474,6 +480,8 @@ function render() {
       <dt>Upside to value</dt><dd class="${isNum(r.upside) ? (r.upside >= 0 ? 'g' : 'r') : ''}">${pct(r.upside)}</dd>
       <dt>After repaying all debt</dt><dd>${usd(r.stress)}</dd>
       <dt>Growth the price implies</dt><dd>${pct(r.implied)}</dd>
+      <dt>Value from after year ${r.n}</dt><dd>${pct(r.tvShare, 0)}</dd>
+      <dt>Multiple on that tail</dt><dd>${isNum(r.tvMultiple) ? num(r.tvMultiple, 1) + '× earnings' : '–'}</dd>
       <dt>Owner-earnings yield</dt><dd>${pct(r.oeYield, 2)}</dd>
       <dt>Discount rate</dt><dd>${pct(r.rate, 2)}</dd>
       <dt>Years to repay debt</dt><dd>${typeof r.yearsToRepay === 'string' ? 'never' : num(r.yearsToRepay)}</dd>
