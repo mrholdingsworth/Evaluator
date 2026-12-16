@@ -43,10 +43,13 @@ details.card[open]>summary::after{content:'−'}
 details.card>summary small{color:var(--mute);font-weight:400;font-size:13px;margin-left:8px}
 h3{font-size:14px;font-weight:600;margin:18px 0 8px;color:var(--mute)}
 h3:first-child{margin-top:0}
-.fields{display:grid;gap:12px 14px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
-label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute)}
-label.f small{font-size:12px;color:var(--mute);opacity:.85}
+.fields{display:grid;gap:0 14px;grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}
+label.f{display:grid;grid-row:span 3;grid-template-rows:subgrid;row-gap:5px;font-size:13px;color:var(--mute);line-height:1.3}
+label.f>span:first-child{align-self:end}
+label.f>.in{align-self:start}
+label.f small{font-size:12px;color:var(--mute);opacity:.85;padding-bottom:12px;line-height:1.35}
 .in{position:relative;display:flex}
+.in input,.in select{height:44px}
 .in input,.in select,textarea{width:100%;min-height:44px;padding:8px 12px;border-radius:9px;border:1px solid var(--line);background:var(--field);font-size:16px;font-family:var(--mono)}
 .in input[data-t=text],.in select{font-family:inherit}
 .in.pc input{padding-right:30px}
@@ -66,10 +69,12 @@ table.hist tr.per input{font-family:inherit;text-align:center}
 table.hist td:first-child{position:sticky;left:0;background:var(--panel);padding-right:10px;font-size:13px;color:var(--mute);white-space:normal;min-width:130px}
 .tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
 .hint{color:var(--mute);font-size:13px;margin:8px 0 0}
-.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 12px;margin-bottom:14px}
+.kpi{display:grid;grid-row:span 3;grid-template-rows:subgrid;row-gap:4px}
+.kpi span{align-self:end;line-height:1.25}
 .kpi span{display:block;font-size:13px;color:var(--mute)}
-.kpi b{display:block;font:600 clamp(20px,2.2vw,26px)/1.1 var(--mono);margin:4px 0 2px;letter-spacing:-.02em}
-.kpi small{color:var(--mute);font-size:13px}
+.kpi b{display:block;font:600 clamp(20px,2.2vw,26px)/1.1 var(--mono);margin:0;letter-spacing:-.02em}
+.kpi small{color:var(--mute);font-size:12.5px;line-height:1.35}
 .g{color:var(--green)}.r{color:var(--red)}.a{color:var(--amber)}.b{color:var(--blue)}
 dl.mini{display:grid;grid-template-columns:auto auto;gap:6px 12px;margin:12px 0 0;font-size:14px}
 dl.mini dt{color:var(--mute)}dl.mini dd{margin:0;text-align:right;font-family:var(--mono)}
@@ -773,7 +778,7 @@ for (const [box, list] of Object.entries(FIELDS)) {
     const ctl = t === 'tier'
       ? `<select id="${fid(p)}" data-k="${p}" data-t="tier">${['', 'S', 'A', 'B', 'C'].map((x) => `<option value="${x}">${x || 'Unrated'}</option>`).join('')}</select>`
       : `<input id="${fid(p)}" data-k="${p}" data-t="${t}" ${t === 'text' ? 'type="text" autocomplete="off"' : t === 'date' ? 'type="date"' : 'type="text" inputmode="decimal" autocomplete="off"'} placeholder="${t === 'text' || t === 'date' ? '' : ' '}"${p.startsWith('overrides.') || p === 'a.rateOverride' ? ' class="ov"' : ''}>`;
-    return `<label class="f" for="${fid(p)}"><span>${esc(label)}</span><span class="in${t === 'pct' ? ' pc' : ''}">${ctl}</span>${hint ? `<small>${esc(hint)}</small>` : ''}</label>`;
+    return `<label class="f" for="${fid(p)}"><span>${esc(label)}</span><span class="in${t === 'pct' ? ' pc' : ''}">${ctl}</span><small>${hint ? esc(hint) : ''}</small></label>`;
   }).join('');
 }
 
@@ -886,9 +891,9 @@ function render() {
   $('summary').innerHTML = `
     <h2>${esc(S.name || S.symbol || 'Untitled')}${S.symbol && S.name ? ` <span class="tag">${esc(S.symbol)}</span>` : ''}</h2>
     <div class="kpis">
-      <div class="kpi"><span>Cost of $1</span><b class="${tone}">${isNum(r.lead.costOfDollar) ? usd(r.lead.costOfDollar) : '–'}</b><small>Price ÷ intrinsic value</small></div>
-      <div class="kpi"><span>Business bond yield</span><b class="${isNum(spread) ? (spread >= 0 ? 'g' : 'r') : ''}">${pct(yld, 2)}</b><small>30-yr Treasury ${pct(ty, 2)}${isNum(spread) ? `<br>Spread ${spread >= 0 ? '+' : '−'}${Math.abs(spread * 100).toFixed(2)} pts` : ''}</small></div>
-      <div class="kpi"><span>Intrinsic value</span><b class="b">${usd(fv.perAdr)}</b><small>Per share, before margin of safety · price ${usd(price)}</small></div>
+      <div class="kpi"><span>Cost of $1</span><b class="${tone}">${isNum(r.lead.costOfDollar) ? usd(r.lead.costOfDollar) : '–'}</b><small>Price ÷ value</small></div>
+      <div class="kpi"><span>Bond yield</span><b class="${isNum(spread) ? (spread >= 0 ? 'g' : 'r') : ''}">${pct(yld, 2)}</b><small>Treasury ${pct(ty, 2)}${isNum(spread) ? `<br>${spread >= 0 ? '+' : '−'}${Math.abs(spread * 100).toFixed(2)} pts` : ''}</small></div>
+      <div class="kpi"><span>Intrinsic value</span><b class="b">${usd(fv.perAdr)}</b><small>Per share, no margin of safety</small></div>
     </div>
     ${gauge(price, fv.perAdr, fv.buyBelow, r.liquidation.perAdr)}
     <dl class="mini">
